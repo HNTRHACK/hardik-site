@@ -13,6 +13,11 @@ const portrait = Object.values(found)[0]?.default;
     <div class="about__top">
       <div class="about__bio reveal">
         {about.bio.map((p) => <p>{p}</p>)}
+        <p class="about__music">{about.music}</p>
+        <p class="about__track">
+          Favourite drum track:{' '}
+          <a href={about.track.href} target="_blank" rel="noopener">{about.track.title} — {about.track.artist} <span aria-hidden="true">↗</span><span class="sr-only"> (official video on YouTube, opens in a new tab)</span></a>
+        </p>
       </div>
       {portrait ? (
         <div class="portrait reveal" data-tilt>
@@ -23,20 +28,19 @@ const portrait = Object.values(found)[0]?.default;
       )}
     </div>
     <div class="facts">
-      <div class="card fact reveal">
-        <h3>Now</h3>
-        <ul class="now">
+      <div class="reveal">
+        <h3 class="label">Now</h3>
+        <ul>
           {about.now.map((n) => <li>{n}</li>)}
         </ul>
       </div>
-      <div class="card fact reveal">
-        <h3>Education</h3>
+      <div class="reveal">
+        <h3 class="label">Education</h3>
         <ul>
           {about.education.map((e) => (
             <li>
-              <p class="mono muted">{e.period}</p>
-              <p class="edu__title">{e.title}</p>
-              <p class="edu__org">{e.org}</p>
+              <p>{e.title}</p>
+              <p class="muted">{e.org}, {e.period}</p>
             </li>
           ))}
         </ul>

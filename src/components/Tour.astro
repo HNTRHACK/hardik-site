@@ -1,0 +1,35 @@
+---
+import Section from './Section.astro';
+import Tags from './Tags.astro';
+import { experience, wins } from '../data/site';
+---
+<Section id="tour">
+  <h3 class="label reveal">Hackathons</h3>
+  <ul class="rows">
+    {wins.map((w) => (
+      <li class="row row--no reveal">
+        <p class="mono muted">{w.year}</p>
+        <div>
+          <h4 class="title">{w.event}</h4>
+          {w.city && <p class="muted">{w.city}</p>}
+        </div>
+        <p>{w.fact}</p>
+      </li>
+    ))}
+  </ul>
+  <h3 class="label sub reveal">Roles</h3>
+  <ol class="rows">
+    {experience.map((x) => (
+      <li class="row reveal">
+        <div>
+          <h4 class="title">{x.role}</h4>
+          <p class="muted">{x.org}, {x.period}</p>
+        </div>
+        <div>
+          <p>{x.impact}</p>
+          <Tags items={x.tags} />
+        </div>
+      </li>
+    ))}
+  </ol>
+</Section>
