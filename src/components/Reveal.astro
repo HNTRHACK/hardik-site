@@ -1,21 +1,82 @@
 <script>
-  // Fade content up once as it scrolls into view. Only elements still below the
-  // fold are hidden first, so nothing on screen ever blinks. Skipped entirely
-  // when the visitor prefers reduced motion.
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+  // Site-wide motion. Everything here is skipped when the visitor prefers reduced motion.
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)').matches && 'IntersectionObserver' in window;
+
+  if (motion) {
+    // Staggered reveal: items that enter together animate one after another, in document
+    // order (so grids go left to right, top to bottom), 80ms apart and never more than
+    // 600ms late. Only items still below the fold are hidden, so nothing visible blinks.
+    let queueEnd = 0;
     const io = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        e.target.classList.add('in');
-        io.unobserve(e.target);
-      }
-    }, { rootMargin: '0px 0px -8% 0px' });
+      const now = performance.now();
+      queueEnd = Math.max(queueEnd, now);
+      entries
+        .filter((e) => e.isIntersecting)
+        .map((e) => e.target as HTMLElement)
+        .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+        .forEach((el) => {
+          io.unobserve(el);
+          el.style.setProperty('--i', ((queueEnd - now) / 80).toFixed(2));
+          queueEnd = Math.min(queueEnd + 80, now + 600);
+          el.classList.add('in');
+          el.dispatchEvent(new Event('reveal'));
+          // Hand the element back to its normal styles (hover lifts etc.) once it has landed.
+          const done = (e: TransitionEvent) => {
+            if (e.target !== el || e.propertyName !== 'transform') return;
+            el.classList.remove('pre', 'in');
+            el.removeEventListener('transitionend', done);
+          };
+          el.addEventListener('transitionend', done);
+        });
+    }, { threshold: 0.15 });
     requestAnimationFrame(() => {
-      for (const el of document.querySelectorAll<HTMLElement>('.reveal, .heat')) {
+      for (const el of document.querySelectorAll<HTMLElement>('.reveal, [data-reveal]')) {
         if (el.getBoundingClientRect().top < innerHeight) continue;
         el.classList.add('pre');
         io.observe(el);
       }
     });
+
+    // Slideshows only run while on screen.
+    const play = new IntersectionObserver((entries) => {
+      for (const e of entries) e.target.classList.toggle('is-playing', e.isIntersecting);
+    });
+    document.querySelectorAll('[data-play]').forEach((el) => play.observe(el));
+
+    // Desktop parallax: in two-column grids the right column lags by up to 60px while the
+    // grid crosses the viewport, then settles. One rAF per scroll, only while a grid is visible.
+    const wide = matchMedia('(min-width: 1024px)');
+    const visible = new Set<HTMLElement>();
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      for (const grid of visible) {
+        const r = grid.getBoundingClientRect();
+        const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)));
+        const y = wide.matches ? `0 ${(Math.sin(Math.PI * p) * 60).toFixed(1)}px` : '';
+        [...grid.children].forEach((c, i) => { if (i % 2) (c as HTMLElement).style.translate = y; });
+      }
+    };
+    const schedule = () => { if (visible.size && !raf) raf = requestAnimationFrame(update); };
+    const watch = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? visible.add(e.target as HTMLElement) : visible.delete(e.target as HTMLElement);
+      schedule();
+    });
+    document.querySelectorAll<HTMLElement>('[data-parallax]').forEach((g) => watch.observe(g));
+    addEventListener('scroll', schedule, { passive: true });
+    wide.addEventListener('change', schedule);
+
+    // Magnetic buttons: pills lean up to 6px toward the cursor.
+    if (matchMedia('(hover: hover)').matches) {
+      for (const b of document.querySelectorAll<HTMLElement>('.pill')) {
+        b.addEventListener('pointermove', (e) => {
+          const r = b.getBoundingClientRect();
+          const x = ((e.clientX - r.left) / r.width - 0.5) * 12;
+          const y = ((e.clientY - r.top) / r.height - 0.5) * 12;
+          b.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+        });
+        b.addEventListener('pointerleave', () => { b.style.translate = ''; });
+      }
+    }
   }
 </script>

@@ -15,7 +15,7 @@ const portrait = Object.values(found)[0]?.default;
         {about.bio.map((p) => <p>{p}</p>)}
       </div>
       {portrait ? (
-        <div class="portrait reveal">
+        <div class="portrait reveal" data-tilt>
           <Image src={portrait} alt="Hardik Bhatia" widths={[240, 480]} sizes="240px" />
         </div>
       ) : (
@@ -42,9 +42,9 @@ const portrait = Object.values(found)[0]?.default;
         </ul>
       </div>
     </div>
-    <dl class="skills reveal" aria-label="Skills">
+    <dl class="skills" aria-label="Skills">
       {about.skills.map((g) => (
-        <div class="skills__row">
+        <div class="skills__row reveal">
           <dt>{g.group}</dt>
           <dd>{g.items.join(', ')}</dd>
         </div>
@@ -52,3 +52,18 @@ const portrait = Object.values(found)[0]?.default;
     </dl>
   </div>
 </Section>
+
+<script>
+  // Gentle tilt toward the cursor on the portrait photo (only rendered when a photo exists).
+  const box = document.querySelector<HTMLElement>('[data-tilt]');
+  const img = box?.querySelector('img');
+  if (box && img && matchMedia('(prefers-reduced-motion: no-preference) and (hover: hover)').matches) {
+    box.addEventListener('pointermove', (e) => {
+      const r = box.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      img.style.transform = `perspective(700px) rotateX(${(-y * 8).toFixed(2)}deg) rotateY(${(x * 8).toFixed(2)}deg) scale(1.03)`;
+    });
+    box.addEventListener('pointerleave', () => { img.style.transform = ''; });
+  }
+</script>
