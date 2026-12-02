@@ -2,95 +2,299 @@
 import { Picture } from 'astro:assets';
 import Section from './Section.astro';
 import Cover from './Cover.astro';
+import Tags from './Tags.astro';
 import { projects } from '../data/projects';
+import { alsoBuilt } from '../data/site';
+import { github, freshness, plural } from '../data/github';
 
 // Drop src/assets/work/<slug>/preview.mp4 in and the card plays it (muted, looping) on hover.
 const videos = import.meta.glob<string>('../assets/work/*/preview.mp4', { query: '?url', import: 'default', eager: true });
-const videoFor = (slug: string) => videos[`../assets/work/${slug}/preview.mp4`];
-const sizes = '(min-width: 1440px) 430px, (min-width: 1024px) 30vw, (min-width: 768px) 45vw, 100vw';
+const sizes = '(min-width: 1024px) 43vw, 85vw';
+const pad = (n: number) => String(n).padStart(2, '0');
+
+// Too few commits to make a beat: an invented pattern, always labelled as one.
+const SAMPLES = ['1001000010010000', '1000001010000010', '1010000010000100'];
+let sample = 0;
+const rows = projects.map((p) => {
+  const data = github.setlist?.items[p.slug];
+  const real = !!data && data.commits >= 4;
+  const steps = real ? data.slices : [...SAMPLES[sample++ % SAMPLES.length]!].map(Number);
+  const max = Math.max(...steps);
+  const span = data ? `${plural(data.commits, 'commit')} over ${plural(data.days, 'day')}` : '';
+  return {
+    p,
+    real,
+    // 0 = nothing that slice, 1..3 = quiet to busy.
+    levels: steps.map((n) => (n ? Math.ceil((n / max) * 3) : 0)),
+    label: real ? `${p.team === 'Team' ? 'Team commits · ' : ''}${span}` : 'Sample pattern',
+    detail: real ? '' : data ? `Only ${plural(data.commits, 'public commit')}` : 'No public commit history',
+    announce: real ? `${p.title}, ${span}${p.team === 'Team' ? ', by the whole team' : ''}` : `${p.title}, a sample pattern`,
+  };
+});
 ---
 <Section id="work">
-  <ul class="work" data-parallax>
-    {projects.map((p, i) => {
-      const video = videoFor(p.slug);
-      const shots = video ? [] : p.gallery.filter((g) => g.src !== p.cover?.src).slice(0, 3);
-      return (
-        <li class={`card wcard stripped lift reveal strip-${(i % 5) + 1}`}>
-          <span class="wcard__spot" aria-hidden="true"></span>
-          <div class="wcard__media">
-            {p.cover ? (
-              <Picture src={p.cover.src} alt={p.cover.alt} formats={['avif', 'webp']} widths={[400, 640, 960]} sizes={sizes} />
-            ) : (
-              <Cover title={p.title} stack={p.stack.slice(0, 4)} />
-            )}
-            {video && <video class="wcard__layer" src={video} muted loop playsinline preload="none" aria-hidden="true"></video>}
-            {shots.length > 0 && (
-              <template>
-                {shots.map((s) => (
-                  <Picture class="wcard__layer" src={s.src} alt="" formats={['avif', 'webp']} widths={[400, 640, 960]} sizes={sizes} />
-                ))}
-              </template>
-            )}
-          </div>
-          <div class="wcard__body">
-            <p class="wcard__meta mono"><span>{p.event}</span><span>{p.year}</span></p>
-            <h3 class="wcard__title"><a href={`/work/${p.slug}/`}>{p.title}</a></h3>
-            <p class="wcard__line">{p.oneLiner}</p>
-            <p class="wcard__role">{p.role}</p>
-            <div class="tags">{p.stack.slice(0, 4).map((s) => <span class="tag">{s}</span>)}</div>
-          </div>
-        </li>
-      );
-    })}
+  <a class="skip" href="#also">Skip project list</a>
+  <div class="rail" data-rail>
+    <div class="rail__pin">
+      <ol class="setlist">
+        {rows.map(({ p, levels, label, detail, announce }, i) => {
+          const video = videos[`../assets/work/${p.slug}/preview.mp4`];
+          const shots = video ? [] : p.gallery.filter((g) => g.src !== p.cover?.src).slice(0, 3);
+          return (
+            <li class="card track" tabindex="-1" data-track={p.slug} data-name={p.title} data-announce={announce} data-levels={levels.join('')}>
+              <div class="track__media">
+                {p.cover ? (
+                  <Picture src={p.cover.src} alt={p.cover.alt} formats={['avif', 'webp']} widths={[400, 640, 960]} sizes={sizes} />
+                ) : (
+                  <Cover title={p.title} />
+                )}
+                {video && <video class="layer" src={video} muted loop playsinline preload="none" aria-hidden="true"></video>}
+                {shots.length > 0 && (
+                  <template>
+                    {shots.map((s) => <Picture class="layer" src={s.src} alt="" formats={['avif', 'webp']} widths={[400, 640, 960]} sizes={sizes} />)}
+                  </template>
+                )}
+              </div>
+              <div class="track__body">
+                <div class="track__head">
+                  <p class="track__no mono" aria-hidden="true">{pad(i + 1)}</p>
+                  <h3 class="track__title title"><a href={`/work/${p.slug}/`}>{p.title}</a></h3>
+                  <p class="track__team">{p.team}</p>
+                </div>
+                <p class="track__line">{p.oneLiner}</p>
+                <Tags items={p.stack} max={3} />
+                <button class="steps" type="button" aria-pressed="false" aria-label={`Select ${p.title} for the player`} data-select={p.slug}>
+                  {levels.map((l) => <i class={`s${l}`}></i>)}
+                </button>
+                <p class="track__label mono">
+                  <span>{label}</span>
+                  {detail && <span>{detail}</span>}
+                </p>
+                <div class="track__go">
+                  <button class="pill pill--play needs-js" type="button" aria-pressed="false" data-play={p.slug}>
+                    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path class="i-play" d="M3 1.5v13l11-6.5z" /><path class="i-stop" d="M2.5 2.5h11v11h-11z" /></svg>
+                    <span data-label>Play<span class="sr-only"> {p.title}</span></span>
+                  </button>
+                  {/* The title's link covers the card, so this is only its visible cue. */}
+                  <span class="track__case" aria-hidden="true">Case study →</span>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <div class="rail__foot wrap needs-js" aria-hidden="true">
+        <div class="rail__bar"><i data-fill></i></div>
+        <p class="mono"><span data-count-now>01</span> / {pad(rows.length)}<span class="rail__swipe" data-swipe hidden>Swipe →</span></p>
+      </div>
+    </div>
+  </div>
+  <p class="fresh mono">
+    Each step is a sixteenth of the time between a repo’s first and last commit.
+    {github.setlist && <span>{freshness(github.setlist)}</span>}
+  </p>
+
+  <h3 class="label sub reveal" id="also" tabindex="-1">Also built</h3>
+  <ul class="rows">
+    {alsoBuilt.map((a) => (
+      <li class="row reveal">
+        <div>
+          <h4 class="title">{a.href ? <a href={a.href}>{a.title}<span class="sr-only"> on GitHub</span></a> : a.title}</h4>
+          <p class="muted">{a.context}</p>
+        </div>
+        <div>
+          <p>{a.line}</p>
+          <Tags items={a.stack.split(', ')} />
+        </div>
+      </li>
+    ))}
   </ul>
 </Section>
 
 <script>
-  // Hover or keyboard focus: a soft spotlight follows the cursor, and the card plays its
-  // preview video or crossfades through its other screenshots (loaded on first use).
-  if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-    for (const card of document.querySelectorAll<HTMLElement>('.wcard')) {
-      const media = card.querySelector<HTMLElement>('.wcard__media')!;
+  import { calm, on, select, SIXTEENTH, state, tracks, type Hit } from '../scripts/transport';
+
+  // ---------- Each card is a one-bar loop: kick where commits landed, hats between ----------
+  const section = document.getElementById('work');
+  const rows = [...document.querySelectorAll<HTMLElement>('[data-track]')];
+  for (const row of rows) {
+    const cells = [...row.querySelectorAll('.steps i')];
+    const levels = [...row.dataset.levels!].map(Number);
+    const steps = levels.map((l, i): Hit[] => (l ? [['kick', 0.55 + l * 0.14], ['hat', 0.35]] : [['hat', i % 4 ? 0.4 : 0.65]]));
+    let lit: Element | undefined;
+    tracks.set(row.dataset.track!, {
+      id: row.dataset.track!, name: row.dataset.name!, announce: row.dataset.announce!, steps, step: SIXTEENTH, loop: true, root: section,
+      onStep(i) {
+        lit?.classList.remove('is-now');
+        lit = cells[i];
+        lit?.classList.add('is-now');
+      },
+    });
+    row.querySelector('[data-select]')!.addEventListener('click', () => select(row.dataset.track!));
+  }
+  on('change', () => {
+    for (const row of rows) {
+      const id = row.dataset.track!;
+      row.classList.toggle('is-playing', state.playing === id);
+      row.classList.toggle('is-selected', state.selected === id);
+      row.querySelector('[data-select]')!.setAttribute('aria-pressed', String(state.selected === id));
+    }
+  });
+
+  // ---------- Hover or keyboard focus: the other screenshots slide in ----------
+  if (!calm) {
+    for (const row of rows) {
+      const media = row.querySelector<HTMLElement>('.track__media')!;
       const tpl = media.querySelector('template');
       const video = media.querySelector('video');
       let layers: HTMLImageElement[] = [];
       let k = 0, timer = 0, hot = false;
 
       const show = (n: number) => layers.forEach((l, j) => l.classList.toggle('is-on', j === n - 1));
-      const on = () => {
+      const enter = () => {
         if (hot) return;
         hot = true;
-        card.classList.add('is-hot');
+        row.classList.add('is-hot');
         if (video) { video.play().catch(() => {}); return; }
         if (!tpl) return;
         if (!layers.length) {
           media.append(tpl.content.cloneNode(true));
-          layers = [...media.querySelectorAll<HTMLImageElement>('img.wcard__layer')];
+          layers = [...media.querySelectorAll<HTMLImageElement>('img.layer')];
         }
-        // Cycle cover → shot 1 → … → cover, skipping a shot that hasn't loaded yet.
+        // Cover → shot 1 → … → cover, two beats each, skipping a shot that hasn't loaded yet.
         timer = window.setInterval(() => {
           const n = (k + 1) % (layers.length + 1);
           if (n && !layers[n - 1]!.complete) return;
           show((k = n));
-        }, 1400);
+        }, 1250);
       };
-      const off = () => {
+      const leave = () => {
         hot = false;
-        card.classList.remove('is-hot');
+        row.classList.remove('is-hot');
         clearInterval(timer);
         show((k = 0));
         video?.pause();
       };
-
-      card.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') on(); });
-      card.addEventListener('pointerleave', off);
-      card.addEventListener('pointermove', (e) => {
-        const r = card.getBoundingClientRect();
-        card.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(0)}px`);
-        card.style.setProperty('--my', `${(e.clientY - r.top).toFixed(0)}px`);
-      });
-      card.addEventListener('focusin', on);
-      card.addEventListener('focusout', (e) => { if (!card.contains(e.relatedTarget as Node)) off(); });
+      row.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') enter(); });
+      row.addEventListener('pointerleave', leave);
+      row.addEventListener('focusin', (e) => { if ((e.target as Element).matches(':focus-visible')) enter(); });
+      row.addEventListener('focusout', (e) => { if (!row.contains(e.relatedTarget as Node)) leave(); });
     }
+  }
+</script>
+
+<script>
+  // Laptops: the list pins under the nav and scrolling down moves it sideways, one pixel for one
+  // pixel. Everywhere else (phones, tablets, short windows, reduced motion, no JS) it is a plain
+  // swipeable row with scroll-snap.
+  import { calm, recall, remember } from '../scripts/transport';
+
+  const rail = document.querySelector<HTMLElement>('[data-rail]')!;
+  const pin = rail.querySelector<HTMLElement>('.rail__pin')!;
+  const list = rail.querySelector<HTMLElement>('.setlist')!;
+  const cards = [...list.children] as HTMLElement[];
+  const fill = rail.querySelector<HTMLElement>('[data-fill]')!;
+  const count = rail.querySelector<HTMLElement>('[data-count-now]')!;
+  const swipe = rail.querySelector<HTMLElement>('[data-swipe]')!;
+  const wide = matchMedia('(min-width: 1024px)');
+  const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), max);
+
+  let pinned = false, distance = 0, top = 0, progress = 0, raf = 0;
+  /** How far the page has scrolled into the pinned stretch; below 0 or past `distance` outside it. */
+  const into = () => top - rail.getBoundingClientRect().top;
+
+  function update() {
+    raf = 0;
+    if (pinned) {
+      const x = clamp(into(), distance);
+      list.style.transform = `translate3d(${-x}px, 0, 0)`;
+      progress = distance ? x / distance : 0;
+    } else {
+      progress = clamp(list.scrollLeft / Math.max(1, list.scrollWidth - list.clientWidth), 1);
+    }
+    const n = cards.length;
+    fill.style.transform = `scaleX(${1 / n + progress * (1 - 1 / n)})`;
+    count.textContent = String(Math.round(progress * (n - 1)) + 1).padStart(2, '0');
+  }
+  const schedule = () => { raf ||= requestAnimationFrame(update); };
+
+  function measure() {
+    const was = pinned, p = progress;
+    const r = rail.getBoundingClientRect();
+    const here = was ? p > 0 && p < 1 : r.top < innerHeight / 2 && r.bottom > innerHeight / 2;
+
+    pinned = wide.matches && !calm;
+    rail.classList.toggle('is-pinned', pinned);
+    // Large text or a short window: if a card can't show everything, don't pin.
+    if (pinned && cards.some((c) => c.scrollHeight > c.clientHeight + 1)) {
+      pinned = false;
+      rail.classList.remove('is-pinned');
+    }
+    const last = cards.at(-1)!;
+    distance = Math.max(0, last.offsetLeft + last.offsetWidth + cards[0]!.offsetLeft - pin.clientWidth);
+    top = parseFloat(getComputedStyle(pin).top) || 0;
+    rail.style.height = pinned ? `${pin.offsetHeight + distance}px` : '';
+    if (!pinned) list.style.transform = '';
+
+    // Resized while looking at the cards: stay on the same one.
+    if (here && (pinned || was)) {
+      scrollTo({ top: scrollY - into() + (pinned ? p * distance : 0), behavior: 'instant' });
+      if (!pinned) list.scrollLeft = p * (list.scrollWidth - list.clientWidth);
+    }
+    update();
+  }
+
+  /** Brings a card fully on screen. */
+  function reveal(card: HTMLElement) {
+    const r = card.getBoundingClientRect();
+    if (r.left >= 0 && r.right <= document.documentElement.clientWidth) return;
+    const x = card.offsetLeft - cards[0]!.offsetLeft;
+    if (pinned) scrollTo({ top: scrollY - into() + clamp(x, distance) });
+    else list.scrollTo({ left: x, behavior: calm ? 'instant' : 'smooth' });
+  }
+  list.addEventListener('focusin', (e) => {
+    const t = e.target as Element;
+    if (t.matches(':focus-visible')) reveal(t.closest<HTMLElement>('.track')!);
+  });
+  list.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const next = cards[cards.indexOf((e.target as Element).closest<HTMLElement>('.track')!) + step];
+    next?.focus({ preventScroll: true });
+  });
+
+  // Find-in-page and screen readers may scroll the pinned box itself: turn that into page scroll.
+  pin.addEventListener('scroll', () => {
+    const x = pin.scrollLeft;
+    pin.scrollTo(0, 0);
+    if (pinned && x) scrollBy({ top: x, behavior: 'instant' });
+  });
+  addEventListener('scroll', schedule, { passive: true });
+  list.addEventListener('scroll', schedule, { passive: true });
+  // Window, font and text-size changes all show up as a change of size here. It also fires once
+  // right after the first layout, which is cheaper than forcing one to measure now.
+  let landed = false;
+  const sizes = new ResizeObserver(() => {
+    measure();
+    // Pinning made the page longer, so a link to a later section lands again.
+    if (!landed && pinned && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+    landed = true;
+  });
+  for (const el of [pin, ...cards]) sizes.observe(el);
+  wide.addEventListener('change', measure);
+
+  // Screenshots waiting off to the side would otherwise load only once they slide in.
+  const near = new IntersectionObserver(([e]) => {
+    if (!e!.isIntersecting) return;
+    near.disconnect();
+    for (const img of list.querySelectorAll('img')) img.loading = 'eager';
+  }, { rootMargin: '100% 0px' });
+  near.observe(rail);
+
+  // "Swipe →" until the first swipe, ever.
+  if (!wide.matches && !recall('swiped')) {
+    swipe.hidden = false;
+    list.addEventListener('scroll', () => { swipe.hidden = true; remember('swiped', '1'); }, { once: true, passive: true });
   }
 </script>

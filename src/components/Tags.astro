@@ -1,0 +1,7 @@
+---
+// The one tag style. `max` shows the first few and counts the rest ("+2").
+interface Props { items: string[]; max?: number }
+const { items, max = items.length } = Astro.props;
+const more = items.length - max;
+---
+<p class="tags mono">{items.slice(0, max).join(' · ')}{more > 0 && <>&nbsp;· +{more}<span class="sr-only"> more</span></>}</p>
