@@ -2,15 +2,21 @@
 import { Picture } from 'astro:assets';
 import Section from './Section.astro';
 import Shuffle from './Shuffle.astro';
-import laneImg from '../assets/fun/lane.jpg';
+import lane1 from '../assets/fun/lane.jpg';
+import lane2 from '../assets/fun/lane-2.webp';
+import lane3 from '../assets/fun/lane-3.webp';
+import lane4 from '../assets/fun/lane-4.webp';
+import lane5 from '../assets/fun/lane-5.webp';
 import { lane, offTheClock, site } from '../data/site';
 
 const cards = offTheClock.cards.filter((c) => c.body.trim());
 ---
 <Section id="fun">
-  <a class="card lanecard lift slide" href={site.lane}>
-    <div class="lanecard__media">
-      <Picture src={laneImg} alt="An auto-rickshaw on a Mumbai street at dusk, passing a billboard reading Hardik Bhatia, Full-Stack & AI Developer, and a ChaiPay chai stall" formats={['avif', 'webp']} widths={[480, 800, 1200]} sizes="(min-width: 1024px) 60vw, 100vw" />
+  <a class="card lanecard lift reveal" href={site.lane}>
+    <div class="lanecard__media kb" data-play>
+      {[lane1, lane2, lane3, lane4, lane5].map((img, i) => (
+        <Picture src={img} alt={i === 0 ? 'Scenes from Hardik’s Lane: an auto-rickshaw passing a billboard reading Hardik Bhatia, Full-Stack & AI Developer, a seafront road lined with palms, a chowk with a big tree, and a road along the sea' : ''} formats={['avif', 'webp']} widths={[480, 800, 1200]} sizes="(min-width: 1200px) 60vw, 100vw" />
+      ))}
     </div>
     <div class="lanecard__body">
       <p class="mono muted">{lane.title}</p>
