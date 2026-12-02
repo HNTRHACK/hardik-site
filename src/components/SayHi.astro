@@ -6,25 +6,26 @@ import { site, sayHi } from '../data/site';
 const hasResume = existsSync('public/resume.pdf');
 ---
 <Section id="hi">
-  <form class="hi__form reveal" action={`mailto:${site.email}`} method="get" enctype="text/plain" novalidate data-hi>
+  <form class="card hi__form reveal" action={`mailto:${site.email}`} method="get" enctype="text/plain" novalidate data-hi>
     <p class="hi__sentence">
-      Hi Hardik, I’m
-      <span class="blank"><label class="sr-only" for="hi-name">Your name</label><input id="hi-name" name="name" type="text" autocomplete="name" placeholder="your name" required aria-describedby="hi-error" /></span>
-      from
-      <span class="nowrap"><span class="blank blank--wide"><label class="sr-only" for="hi-org">Your company or college</label><input id="hi-org" name="org" type="text" autocomplete="organization" placeholder="company or college" /></span>.</span>
-      I’d like to talk about
+      Hi Hardik, I’m{' '}
+      <span class="blank"><label class="sr-only" for="hi-name">Your name</label><input id="hi-name" name="name" type="text" autocomplete="name" placeholder="your name" required aria-describedby="hi-error" /><span class="hi__error" id="hi-error" role="alert"></span></span>
+      {' '}from{' '}
+      <span class="nowrap"><span class="blank blank--wide"><label class="sr-only" for="hi-org">Your company or college (optional)</label><input id="hi-org" name="org" type="text" autocomplete="organization" placeholder="company or college" /></span>.</span>
+      {' '}I’d like to talk about{' '}
       <span class="nowrap"><span class="blank"><label class="sr-only" for="hi-topic">What you’d like to talk about</label><select id="hi-topic" name="topic">
         {sayHi.topics.map((t) => <option value={t}>{t}</option>)}
       </select></span>.</span>
     </p>
     <div class="hi__actions">
-      <button class="pill pill--ink" type="submit">Write the email</button>
-      <p class="hi__hint">Opens your mail app with this filled in.</p>
+      <button class="pill pill--fill" type="submit">Send message</button>
+      <p class="hi__count" aria-hidden="true" data-countin><span>1</span><span>2</span><span>3</span><span>4</span></p>
+      <p class="hi__hint" role="status" data-hint>Opens your mail app with this filled in.</p>
     </div>
-    <p class="hi__error" id="hi-error" role="alert"></p>
   </form>
   <div class="hi__links">
-    <button class="pill" type="button" data-copy={site.email}>Copy email <span class="mono muted">{site.email}</span></button>
+    <button class="pill needs-js" type="button" data-copy={site.email}>Copy email</button>
+    <a class="pill" href={`mailto:${site.email}`}>{site.email}</a>
     <a class="pill" href={site.github} rel="me">GitHub</a>
     <a class="pill" href={site.linkedin} rel="me">LinkedIn</a>
     {hasResume && <a class="pill" href="/resume.pdf">Résumé (PDF)</a>}
@@ -33,38 +34,63 @@ const hasResume = existsSync('public/resume.pdf');
 </Section>
 
 <script>
-  const form = document.querySelector<HTMLFormElement>('[data-hi]');
-  if (form) {
-    const error = form.querySelector<HTMLElement>('#hi-error')!;
-    const nameInput = form.querySelector<HTMLInputElement>('#hi-name')!;
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const data = new FormData(form);
-      const name = String(data.get('name') ?? '').trim();
-      const org = String(data.get('org') ?? '').trim();
-      const topic = String(data.get('topic') ?? '');
-      if (!name) {
-        error.textContent = 'Add your name first.';
-        nameInput.setAttribute('aria-invalid', 'true');
-        nameInput.focus();
-        return;
-      }
-      error.textContent = '';
-      nameInput.removeAttribute('aria-invalid');
-      const body = `Hi Hardik, I'm ${name}${org ? ` from ${org}` : ''}. I'd like to talk about ${topic}.\n\n`;
-      location.href = `${form.getAttribute('action')}?subject=${encodeURIComponent(`Hello from ${name}`)}&body=${encodeURIComponent(body)}`;
-    });
-  }
+  import { countIn } from '../scripts/transport';
 
-  const copy = document.querySelector<HTMLButtonElement>('[data-copy]');
-  const status = document.querySelector<HTMLElement>('[data-copy-status]');
-  copy?.addEventListener('click', async () => {
-    const email = copy.dataset.copy!;
+  const form = document.querySelector<HTMLFormElement>('[data-hi]')!;
+  const error = form.querySelector<HTMLElement>('#hi-error')!;
+  const nameInput = form.querySelector<HTMLInputElement>('#hi-name')!;
+  const hint = form.querySelector<HTMLElement>('[data-hint]')!;
+  const counts = [...form.querySelectorAll('[data-countin] span')];
+  const status = document.querySelector<HTMLElement>('[data-copy-status]')!;
+  const email = document.querySelector<HTMLButtonElement>('[data-copy]')!.dataset.copy!;
+
+  const copy = async () => {
     try {
       await navigator.clipboard.writeText(email);
-      if (status) status.textContent = `Copied ${email}`;
+      status.textContent = 'Email copied';
     } catch {
-      if (status) status.textContent = `Couldn’t copy. The address is ${email}`;
+      status.textContent = `Copying didn’t work. The address is ${email}`;
     }
+  };
+  document.querySelector('[data-copy]')!.addEventListener('click', copy);
+
+  const clear = () => { error.textContent = ''; nameInput.removeAttribute('aria-invalid'); };
+  nameInput.addEventListener('input', clear);
+
+  let sending = false;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (sending) return;
+    const data = new FormData(form);
+    const name = String(data.get('name') ?? '').trim();
+    const org = String(data.get('org') ?? '').trim();
+    if (!name) {
+      error.textContent = 'Add your name';
+      nameInput.setAttribute('aria-invalid', 'true');
+      nameInput.focus();
+      return;
+    }
+    clear();
+    sending = true;
+    await countIn((n) => counts.forEach((c, i) => c.classList.toggle('is-on', i < n)));
+    counts.forEach((c) => c.classList.remove('is-on'));
+    sending = false;
+
+    // If no mail app takes over, this page keeps focus: offer the address instead.
+    let left = false;
+    const gone = () => { left = true; };
+    addEventListener('blur', gone, { once: true });
+    const body = `Hi Hardik, I'm ${name}${org ? ` from ${org}` : ''}. I'd like to talk about ${data.get('topic')}.\n\n`;
+    location.href = `mailto:${email}?subject=${encodeURIComponent(`Hello from ${name}`)}&body=${encodeURIComponent(body)}`;
+    setTimeout(() => {
+      removeEventListener('blur', gone);
+      if (left || document.hidden) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'link';
+      b.textContent = 'Copy email';
+      b.addEventListener('click', copy);
+      hint.replaceChildren(`Mail app didn’t open? Write to ${email} · `, b);
+    }, 1500);
   });
 </script>
