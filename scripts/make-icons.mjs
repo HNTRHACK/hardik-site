@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 const svg = await readFile('public/favicon.svg');
 const png = (size, pad = 0) =>
   sharp(svg, { density: 512 }).resize(size - pad * 2, size - pad * 2)
-    .extend({ top: pad, bottom: pad, left: pad, right: pad, background: '#F4F1EA' }).png().toBuffer();
+    .extend({ top: pad, bottom: pad, left: pad, right: pad, background: '#0B3954' }).png().toBuffer();
 
 await writeFile('public/apple-touch-icon.png', await png(180, 14));
 await writeFile('public/icon-192.png', await png(192));
