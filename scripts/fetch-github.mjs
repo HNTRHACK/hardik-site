@@ -58,16 +58,42 @@ function check({ days, publicRepos }) {
   }
 }
 
+// Latest public push, for the hero's "Currently building" line. Event payloads
+// no longer include commit messages, so the head commit is looked up separately.
+async function latestPush() {
+  const res = await fetch(`https://api.github.com/users/${USER}/events/public?per_page=30`, { headers: UA });
+  if (!res.ok) throw new Error(`events API ${res.status}`);
+  const push = (await res.json())
+    .filter((e) => e.type === 'PushEvent' && e.payload?.head)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  if (!push) throw new Error('no recent public push');
+  const c = await fetch(`https://api.github.com/repos/${push.repo.name}/commits/${push.payload.head}`, { headers: UA });
+  if (!c.ok) throw new Error(`commit API ${c.status}`);
+  const message = (await c.json()).commit.message.split('\n')[0].trim();
+  if (!message) throw new Error('empty commit message');
+  return { message, repo: push.repo.name.split('/')[1], url: `https://github.com/${push.repo.name}`, at: push.created_at };
+}
+
+const cached = JSON.parse(await readFile(OUT, 'utf8').catch(() => 'null'));
+let out;
 try {
   const token = process.env.GITHUB_TOKEN;
   const data = token ? await viaGraphQL(token) : await viaPublicPage();
   check(data);
   const total = data.days.reduce((s, d) => s + d.count, 0);
-  const out = { user: USER, fetchedAt: new Date().toISOString().slice(0, 10), total, ...data };
-  await writeFile(OUT, JSON.stringify(out, null, 1) + '\n');
+  out = { user: USER, fetchedAt: new Date().toISOString().slice(0, 10), total, ...data };
   console.log(`github: ${out.days.length} days, ${total} contributions, ${out.publicRepos} public repos (${out.source})`);
 } catch (err) {
-  const cached = JSON.parse(await readFile(OUT, 'utf8').catch(() => 'null'));
   if (!cached) throw new Error(`github fetch failed and no cache exists: ${err.message}`);
+  out = cached;
   console.log(`github: fetch failed (${err.message}); using cache from ${cached.fetchedAt}`);
 }
+try {
+  out.latest = await latestPush();
+  console.log(`github: latest push to ${out.latest.repo} at ${out.latest.at}`);
+} catch (err) {
+  // A stale "currently building" line would be wrong, so the hero hides it instead.
+  out.latest = null;
+  console.log(`github: no latest push (${err.message}); hiding the line`);
+}
+await writeFile(OUT, JSON.stringify(out, null, 1) + '\n');
