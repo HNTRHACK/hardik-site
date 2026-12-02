@@ -3,26 +3,94 @@ import { Picture } from 'astro:assets';
 import Section from './Section.astro';
 import Cover from './Cover.astro';
 import { projects } from '../data/projects';
+
+// Drop src/assets/work/<slug>/preview.mp4 in and the card plays it (muted, looping) on hover.
+const videos = import.meta.glob<string>('../assets/work/*/preview.mp4', { query: '?url', import: 'default', eager: true });
+const videoFor = (slug: string) => videos[`../assets/work/${slug}/preview.mp4`];
+const sizes = '(min-width: 1440px) 430px, (min-width: 1024px) 30vw, (min-width: 768px) 45vw, 100vw';
 ---
 <Section id="work">
-  <ul class="work">
-    {projects.map((p, i) => (
-      <li class={`card wcard stripped lift reveal strip-${(i % 5) + 1}`}>
-        <div class="wcard__media">
-          {p.cover ? (
-            <Picture src={p.cover.src} alt={p.cover.alt} formats={['avif', 'webp']} widths={[400, 640, 960]} sizes="(min-width: 1440px) 430px, (min-width: 1024px) 30vw, (min-width: 768px) 45vw, 100vw" />
-          ) : (
-            <Cover title={p.title} stack={p.stack.slice(0, 4)} />
-          )}
-        </div>
-        <div class="wcard__body">
-          <p class="wcard__meta mono"><span>{p.event}</span><span>{p.year}</span></p>
-          <h3 class="wcard__title"><a href={`/work/${p.slug}/`}>{p.title}</a></h3>
-          <p class="wcard__line">{p.oneLiner}</p>
-          <p class="wcard__role">{p.role}</p>
-          <div class="tags">{p.stack.slice(0, 4).map((s) => <span class="tag">{s}</span>)}</div>
-        </div>
-      </li>
-    ))}
+  <ul class="work" data-parallax>
+    {projects.map((p, i) => {
+      const video = videoFor(p.slug);
+      const shots = video ? [] : p.gallery.filter((g) => g.src !== p.cover?.src).slice(0, 3);
+      return (
+        <li class={`card wcard stripped lift reveal strip-${(i % 5) + 1}`}>
+          <span class="wcard__spot" aria-hidden="true"></span>
+          <div class="wcard__media">
+            {p.cover ? (
+              <Picture src={p.cover.src} alt={p.cover.alt} formats={['avif', 'webp']} widths={[400, 640, 960]} sizes={sizes} />
+            ) : (
+              <Cover title={p.title} stack={p.stack.slice(0, 4)} />
+            )}
+            {video && <video class="wcard__layer" src={video} muted loop playsinline preload="none" aria-hidden="true"></video>}
+            {shots.length > 0 && (
+              <template>
+                {shots.map((s) => (
+                  <Picture class="wcard__layer" src={s.src} alt="" formats={['avif', 'webp']} widths={[400, 640, 960]} sizes={sizes} />
+                ))}
+              </template>
+            )}
+          </div>
+          <div class="wcard__body">
+            <p class="wcard__meta mono"><span>{p.event}</span><span>{p.year}</span></p>
+            <h3 class="wcard__title"><a href={`/work/${p.slug}/`}>{p.title}</a></h3>
+            <p class="wcard__line">{p.oneLiner}</p>
+            <p class="wcard__role">{p.role}</p>
+            <div class="tags">{p.stack.slice(0, 4).map((s) => <span class="tag">{s}</span>)}</div>
+          </div>
+        </li>
+      );
+    })}
   </ul>
 </Section>
+
+<script>
+  // Hover or keyboard focus: a soft spotlight follows the cursor, and the card plays its
+  // preview video or crossfades through its other screenshots (loaded on first use).
+  if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    for (const card of document.querySelectorAll<HTMLElement>('.wcard')) {
+      const media = card.querySelector<HTMLElement>('.wcard__media')!;
+      const tpl = media.querySelector('template');
+      const video = media.querySelector('video');
+      let layers: HTMLImageElement[] = [];
+      let k = 0, timer = 0, hot = false;
+
+      const show = (n: number) => layers.forEach((l, j) => l.classList.toggle('is-on', j === n - 1));
+      const on = () => {
+        if (hot) return;
+        hot = true;
+        card.classList.add('is-hot');
+        if (video) { video.play().catch(() => {}); return; }
+        if (!tpl) return;
+        if (!layers.length) {
+          media.append(tpl.content.cloneNode(true));
+          layers = [...media.querySelectorAll<HTMLImageElement>('img.wcard__layer')];
+        }
+        // Cycle cover → shot 1 → … → cover, skipping a shot that hasn't loaded yet.
+        timer = window.setInterval(() => {
+          const n = (k + 1) % (layers.length + 1);
+          if (n && !layers[n - 1]!.complete) return;
+          show((k = n));
+        }, 1400);
+      };
+      const off = () => {
+        hot = false;
+        card.classList.remove('is-hot');
+        clearInterval(timer);
+        show((k = 0));
+        video?.pause();
+      };
+
+      card.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') on(); });
+      card.addEventListener('pointerleave', off);
+      card.addEventListener('pointermove', (e) => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(0)}px`);
+        card.style.setProperty('--my', `${(e.clientY - r.top).toFixed(0)}px`);
+      });
+      card.addEventListener('focusin', on);
+      card.addEventListener('focusout', (e) => { if (!card.contains(e.relatedTarget as Node)) off(); });
+    }
+  }
+</script>
