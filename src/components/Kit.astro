@@ -1,0 +1,279 @@
+---
+// The drum kit. Flat shapes only, drawn from ellipses swept along a depth vector, so the
+// whole thing is crisp at any size. Without JS it is a labelled illustration; the script
+// turns each piece into a button.
+const R = Math.PI / 180;
+const n = (v: number) => Math.round(v * 10) / 10;
+
+/** A drum: an ellipse at (cx, cy) swept by (dx, dy). Helpers return paths on its wall. */
+function drum(cx: number, cy: number, rx: number, ry: number, dx: number, dy: number) {
+  const at = (deg: number, k = 0): [number, number] => [cx + rx * Math.cos(deg * R) + dx * k, cy + ry * Math.sin(deg * R) + dy * k];
+  const p = (deg: number, k = 0) => at(deg, k).map(n).join(' ');
+  /** The part of the wall between two angles. */
+  const wall = (a: number, b: number, k0 = 0, k1 = 1) =>
+    `M${p(a, k0)}A${rx} ${ry} 0 0 ${b > a ? 1 : 0} ${p(b, k0)}L${p(b, k1)}A${rx} ${ry} 0 0 ${b > a ? 0 : 1} ${p(a, k1)}Z`;
+  return { at, p, wall };
+}
+
+// The palette in global.css, as SVG attributes.
+const CORAL = '#FF6663', ROSE = '#FFA3A1', SKY = '#BFD7EA', CYMBAL = '#8FB0C8', WHITE = '#FFFFFF';
+const BLUE = '#0B3954', LIFT = '#0F4466', LINE = '#1E5578', NAVY = '#05202F';
+
+// Kick: front head towards us, shell running back to the right.
+const kick = drum(400, 498, 150, 160, 66, -36);
+const kickLugs = [-72, -38, -4, 30];
+const tom = drum(462, 206, 94, 29, 6, 92);
+const snare = drum(664, 424, 94, 30, 0, 58);
+const claws = Array.from({ length: 10 }, (_, i) => i * 36 + 18);
+
+const cymbals = [
+  { id: 'ride', label: 'Ride cymbal', key: 'L', x: 212, y: 166, rx: 140, ry: 35, tilt: 8, kx: 120, ky: 222 },
+  { id: 'crash', label: 'Crash cymbal', key: 'K', x: 622, y: 108, rx: 124, ry: 31, tilt: -10, kx: 704, ky: 158 },
+];
+---
+<div class="kit" data-kit>
+  <svg class="kit__svg" viewBox="0 0 800 730" role="img" aria-label="A drum kit under a spotlight, with Hardik Bhatia painted on the kick drum and a guitar leaning beside it">
+    <g aria-hidden="true">
+      <path class="cone" d="M372 0H428L784 636A384 86 0 0 1 16 636Z" fill={LIFT} />
+      <path d="M170 592H630L716 694H84Z" fill={BLUE} stroke={LINE} stroke-width="3" />
+      <g fill="none" stroke={LINE} stroke-width="7" stroke-linecap="round">
+        <path d="M214 170L238 560M238 540L186 640M238 540L296 628M238 540L246 648" />
+        <path d="M620 112L584 520M584 500L540 606M584 500L632 600" />
+        <path d="M724 262V590M724 570L684 646M724 570L768 640M724 570L730 656" />
+        <path d="M664 480V596M664 576L606 662M664 576L716 666M664 576L668 680" />
+        <path d="M470 300L452 372" stroke-width="14" /><path d="M538 560L572 640M290 590L262 652" stroke-width="9" />
+      </g>
+      <g fill={LINE}><circle cx="236" cy="500" r="8" /><circle cx="590" cy="440" r="8" /><circle cx="724" cy="520" r="7" /><circle cx="664" cy="560" r="7" /></g>
+      <g stroke={LINE} stroke-width="6" stroke-linecap="round" fill="none"><path d="M590 420Q628 408 664 432M626 474Q664 492 704 474" /></g>
+    </g>
+
+    {cymbals.map((c) => (
+      <g class="pc pc--cymbal" data-piece={c.id} data-key={c.key.toLowerCase()} data-name={c.label}>
+        <g transform={`rotate(${c.tilt} ${c.x} ${c.y})`}>
+          <g class="swing">
+            <ellipse cx={c.x} cy={c.y + 4} rx={c.rx} ry={c.ry} fill={LINE} />
+            <ellipse cx={c.x} cy={c.y} rx={c.rx} ry={c.ry} fill={CYMBAL} />
+            <path d={`M${c.x} ${c.y}L${n(c.x - c.rx * 0.82)} ${n(c.y - c.ry * 0.57)}A${c.rx} ${c.ry} 0 0 1 ${n(c.x - c.rx * 0.42)} ${n(c.y - c.ry * 0.91)}ZM${c.x} ${c.y}L${n(c.x + c.rx * 0.9)} ${n(c.y + c.ry * 0.44)}A${c.rx} ${c.ry} 0 0 1 ${n(c.x + c.rx * 0.5)} ${n(c.y + c.ry * 0.87)}Z`} fill={SKY} opacity=".45" />
+            {[0.9, 0.78, 0.66, 0.54, 0.42].map((k) => <ellipse cx={c.x} cy={c.y} rx={n(c.rx * k)} ry={n(c.ry * k)} fill="none" stroke={LINE} stroke-width="1.5" />)}
+            <ellipse class="shimmer" cx={c.x} cy={c.y} rx={c.rx} ry={c.ry} fill={WHITE} opacity="0" />
+            <ellipse cx={c.x} cy={c.y - 1} rx="30" ry="11" fill={LINE} /><ellipse cx={c.x} cy={c.y - 6} rx="27" ry="12" fill={CYMBAL} stroke={LINE} stroke-width="2" />
+            <path d={`M${c.x} ${c.y - 14}v-22M${c.x - 9} ${c.y - 24}h18`} stroke={LINE} stroke-width="5" stroke-linecap="round" />
+          </g>
+        </g>
+        <rect class="pad" x={c.x - c.rx} y={c.y - 66} width={c.rx * 2} height="132" rx="60" />
+        <g class="key" aria-hidden="true"><rect x={c.kx - 17} y={c.ky - 17} width="34" height="34" rx="7" /><text x={c.kx} y={c.ky + 8}>{c.key}</text></g>
+      </g>
+    ))}
+
+    <g class="pc" data-piece="tom" data-key="d" data-name="Tom">
+      <g class="squash">
+        <path d={tom.wall(180, 0)} fill={CORAL} />
+        <path d={tom.wall(96, 118)} fill={ROSE} />
+        {[150, 108, 66, 24].map((a) => <path d={`M${tom.p(a, 0.04)}L${tom.p(a, 0.96)}`} stroke={LINE} stroke-width="3" />)}
+        {[150, 108, 66, 24].map((a) => <path d={`M${tom.p(a, 0.36)}L${tom.p(a, 0.64)}`} stroke={LINE} stroke-width="9" stroke-linecap="round" />)}
+        <path d={`M${tom.p(180, 0.94)}A94 29 0 0 0 ${tom.p(0, 0.94)}`} fill="none" stroke={LINE} stroke-width="8" />
+        <ellipse cx="462" cy="206" rx="94" ry="29" fill={SKY} stroke={LINE} stroke-width="8" />
+        <ellipse cx="462" cy="206" rx="82" ry="23" fill="none" stroke={LINE} stroke-width="1.5" opacity=".5" />
+        <ellipse class="ripple" cx="462" cy="206" rx="82" ry="23" />
+      </g>
+      <rect class="pad" x="366" y="172" width="196" height="158" rx="40" />
+      <g class="key" aria-hidden="true"><rect x="445" y="189" width="34" height="34" rx="7" /><text x="462" y="214">D</text></g>
+    </g>
+
+    <g class="pc" data-piece="kick" data-key=" " data-name="Hardik Bhatia kick drum">
+      <g class="squash">
+        <path d={kick.wall(-118, 62)} fill={CORAL} />
+        <path d={kick.wall(-88, -66)} fill={ROSE} />
+        {kickLugs.map((a) => <><path d={`M${kick.p(a, 0.05)}L${kick.p(a, 0.98)}`} stroke={LINE} stroke-width="3" /><path d={`M${kick.p(a, 0.34)}L${kick.p(a, 0.68)}`} stroke={LINE} stroke-width="11" stroke-linecap="round" /></>)}
+        <path d={`M${kick.p(-118, 1)}A150 160 0 0 1 ${kick.p(62, 1)}`} fill="none" stroke={LINE} stroke-width="9" />
+        <ellipse cx="400" cy="498" rx="150" ry="160" fill={LINE} /><ellipse cx="400" cy="498" rx="143" ry="153" fill={SKY} stroke={CORAL} stroke-width="12" />
+        <ellipse cx="400" cy="498" rx="136" ry="146" fill="none" stroke={LINE} stroke-width="3" />
+        {claws.map((a) => { const [x, y] = kick.at(a); return <rect x={n(x - 6)} y={n(y - 13)} width="12" height="26" rx="3" fill={LINE} transform={`rotate(${a + 90} ${n(x)} ${n(y)})`} />; })}
+        <ellipse class="ripple" cx="400" cy="498" rx="130" ry="140" />
+        {/* White on sky is too faint alone; the blue outline carries the contrast. */}
+        <g class="kit__name" transform="translate(400 498) skewY(-3)" stroke={BLUE} stroke-width="12" stroke-linejoin="round" paint-order="stroke" fill={WHITE} text-anchor="middle" font-size="82">
+          <text><tspan x="0" y="-8">HARDIK</tspan><tspan font-size="0">{' '}</tspan><tspan x="0" y="80">BHATIA</tspan></text>
+          <path d="M-80 -101H80M-80 103H80" stroke={LINE} stroke-width="4" />
+        </g>
+      </g>
+      <ellipse class="pad" cx="400" cy="498" rx="152" ry="162" />
+      <g class="key" aria-hidden="true"><rect x="360" y="610" width="80" height="34" rx="7" /><text x="400" y="635">Space</text></g>
+    </g>
+
+    <g class="pc pc--cymbal" data-piece="hat" data-key="j" data-name="Hi-hat">
+      <path d="M724 214V252" stroke={LINE} stroke-width="6" stroke-linecap="round" />
+      <ellipse cx="712" cy="276" rx="84" ry="17" fill={LINE} /><ellipse cx="712" cy="271" rx="84" ry="17" fill={CYMBAL} />
+      <g class="swing">
+        <ellipse cx="712" cy="262" rx="84" ry="17" fill={LINE} /><ellipse cx="712" cy="258" rx="84" ry="17" fill={CYMBAL} />
+        {[0.84, 0.66, 0.48].map((k) => <ellipse cx="712" cy="258" rx={n(84 * k)} ry={n(17 * k)} fill="none" stroke={LINE} stroke-width="1.5" />)}
+        <path d="M712 258L648 248A84 17 0 0 1 686 242Z" fill={SKY} opacity=".45" />
+        <ellipse class="shimmer" cx="712" cy="258" rx="84" ry="17" fill={WHITE} opacity="0" />
+        <ellipse cx="718" cy="252" rx="21" ry="9" fill={CYMBAL} stroke={LINE} stroke-width="2" /><rect x="718" y="228" width="12" height="18" rx="3" fill={LINE} />
+      </g>
+      <rect class="pad" x="628" y="200" width="168" height="136" rx="50" />
+      <g class="key" aria-hidden="true"><rect x="749" y="284" width="34" height="34" rx="7" /><text x="766" y="309">J</text></g>
+    </g>
+
+    <g class="pc" data-piece="snare" data-key="f" data-name="Snare">
+      <g class="squash">
+        <path d={`M${snare.p(180)}A94 30 0 0 0 ${snare.p(0)}L${snare.p(0, 1)}A94 30 0 0 1 ${snare.p(180, 1)}Z`} fill={CORAL} />
+        <path d={snare.wall(98, 122)} fill={ROSE} />
+        {[154, 122, 90, 58, 26].map((a) => <path d={`M${snare.p(a, 0.3)}L${snare.p(a, 0.72)}`} stroke={LINE} stroke-width="9" stroke-linecap="round" />)}
+        {[154, 122, 90, 58, 26].map((a) => <path d={`M${snare.p(a, 0)}L${snare.p(a, 1)}`} stroke={LINE} stroke-width="2.5" />)}
+        <path d={`M${snare.p(180, 0.92)}A94 30 0 0 0 ${snare.p(0, 0.92)}`} fill="none" stroke={LINE} stroke-width="8" />
+        <ellipse cx="664" cy="424" rx="94" ry="30" fill={SKY} stroke={LINE} stroke-width="8" />
+        <ellipse cx="664" cy="424" rx="82" ry="24" fill="none" stroke={LINE} stroke-width="1.5" opacity=".5" />
+        <ellipse class="ripple" cx="664" cy="424" rx="82" ry="24" />
+      </g>
+      <rect class="pad" x="566" y="384" width="196" height="138" rx="40" />
+      <g class="key" aria-hidden="true"><rect x="647" y="407" width="34" height="34" rx="7" /><text x="664" y="432">F</text></g>
+    </g>
+
+    <g class="pc pc--guitar" data-piece="guitar" data-key="g" data-name="Guitar">
+      <g transform="translate(128 566) rotate(12)">
+        <g class="wobble">
+          <path d="M-9 -70L-7 -262H7L9 -70Z" fill={NAVY} /><path d="M-9 -258L-15 -316Q-4 -330 12 -322L9 -258Z" fill={NAVY} />
+          <path d="M-8 -230H8M-8 -204H8M-8 -180H8M-8 -158H8M-8 -138H8M-8 -120H8M-8 -103H8M-8 -88H8" stroke={LINE} stroke-width="2" />
+          <path d="M-14 -66Q-40 -92 -56 -66Q-60 -44 -48 -20Q-44 -6 -58 18Q-74 58 -44 86Q0 108 46 86Q74 58 58 18Q46 -4 50 -18Q62 -40 46 -58Q28 -70 14 -54L10 -44H-10Z" fill={LINE} transform="translate(5 5)" />
+          <path d="M-14 -66Q-40 -92 -56 -66Q-60 -44 -48 -20Q-44 -6 -58 18Q-74 58 -44 86Q0 108 46 86Q74 58 58 18Q46 -4 50 -18Q62 -40 46 -58Q28 -70 14 -54L10 -44H-10Z" fill={CORAL} />
+          <path d="M12 -40Q40 -50 42 -32Q34 -8 46 18Q54 46 34 64Q16 54 14 20Z" fill={NAVY} />
+          <path d="M-18 -26H18V-14H-18ZM-18 14H18V26H-18Z" fill={SKY} stroke={NAVY} stroke-width="2" /><rect x="-22" y="48" width="44" height="12" rx="3" fill={NAVY} />
+          <path class="strings" d="M-5 -300L-5 54M0 -304V54M5 -308L5 54" stroke={SKY} stroke-width="1.4" /><circle cx="38" cy="52" r="5" fill={SKY} /><circle cx="28" cy="70" r="5" fill={SKY} />
+        </g>
+      </g>
+      <path class="pad" d="M72 470H196L232 250H172L150 470M72 470Q40 640 70 662H180Q210 640 196 470Z" />
+    </g>
+  </svg>
+
+  <div class="kit__tune mono" data-tune hidden>Tuning the kit…</div>
+</div>
+
+<p class="kit__role">Full-Stack & AI Developer · Mumbai</p>
+<div class="kit__bar" data-kit-bar>
+  <p class="only-touch">Tap the drums</p>
+  <button class="link only-mouse" type="button" aria-pressed="true" data-keys>Drum keys on</button>
+  <p class="kit__note" role="status" data-note></p>
+</div>
+
+<script>
+  import { hit, on, setSound, state, calm, remember, recall, type Piece } from '../scripts/transport';
+
+  const kit = document.querySelector<HTMLElement>('[data-kit]')!;
+  const svg = kit.querySelector('svg')!;
+  const note = document.querySelector<HTMLElement>('[data-note]')!;
+  const tune = kit.querySelector<HTMLElement>('[data-tune]')!;
+  const pieces = new Map<string, SVGGElement>();
+  const byKey = new Map<string, Piece>();
+
+  // Upgrade the illustration: one focusable group ("the kit") holding one button per piece.
+  svg.setAttribute('role', 'group');
+  svg.setAttribute('aria-label', 'Drum kit');
+  svg.setAttribute('tabindex', '0');
+  svg.setAttribute('aria-describedby', 'kit-help');
+  for (const g of svg.querySelectorAll<SVGGElement>('.pc')) {
+    const piece = g.dataset.piece as Piece;
+    const key = g.dataset.key!;
+    pieces.set(piece, g);
+    byKey.set(key, piece);
+    g.setAttribute('role', 'button');
+    g.setAttribute('tabindex', '0');
+    g.setAttribute('aria-label', `${g.dataset.name}, press ${key === ' ' ? 'Space' : key.toUpperCase()}`);
+
+    // Browsers only allow sound after a finished tap, not while a finger is still down. So the
+    // first touch plays on release (and a scroll that starts on a drum stays silent); after
+    // that, hits land the moment a finger does.
+    g.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.pointerType === 'touch' && !armed) return void waiting.add(e.pointerId);
+      strike(piece, e);
+    });
+    g.addEventListener('pointerup', (e) => {
+      if (!waiting.delete(e.pointerId)) return;
+      armed = true;
+      strike(piece, e);
+    });
+    g.addEventListener('pointercancel', (e) => waiting.delete(e.pointerId));
+    // Clicking a drum focuses the kit, not the drum, so Space still means "kick".
+    g.addEventListener('mousedown', (e) => { e.preventDefault(); svg.focus({ preventScroll: true }); });
+    // Screen readers activate with a bare click (no pointer behind it).
+    g.addEventListener('click', (e) => { if (e.detail === 0 && e.pointerType === '') strike(piece); });
+  }
+  let armed = false;
+  const waiting = new Set<number>();
+
+  function strike(piece: Piece, e?: PointerEvent) {
+    hit(piece, 0.8 + Math.random() * 0.2);
+    if (e?.pointerType === 'touch' && state.sound && !calm) navigator.vibrate?.(8);
+  }
+
+  // Keys: whenever the kit is on screen (and the visitor hasn't turned them off).
+  let inView = false;
+  new IntersectionObserver(([e]) => { inView = e!.isIntersecting; if (!inView) armed = false; }, { threshold: 0.3 }).observe(kit);
+  const keysButton = document.querySelector<HTMLButtonElement>('[data-keys]')!;
+  let keys = recall('drum-keys') !== 'off';
+  const paintKeys = () => {
+    keysButton.setAttribute('aria-pressed', String(keys));
+    keysButton.textContent = keys ? 'Drum keys on' : 'Drum keys off';
+  };
+  paintKeys();
+  keysButton.addEventListener('click', () => { keys = !keys; remember('drum-keys', keys ? 'on' : 'off'); paintKeys(); });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    const at = e.target as Element;
+    if (at.closest('input, textarea, select, dialog, [contenteditable]')) return;
+    const focused = svg.contains(at);
+    const own = at.closest<SVGGElement>('.pc')?.dataset.piece as Piece | undefined;
+    if (own && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      if (!e.repeat) strike(own);
+      return;
+    }
+    // Space belongs to the page until the kit has focus.
+    if (e.key === ' ' && !focused) return;
+    const piece = byKey.get(e.key.toLowerCase());
+    if (!piece || !(focused || (inView && keys))) return;
+    e.preventDefault();
+    if (!e.repeat) strike(piece);
+  });
+
+  // ---------- What a hit looks like ----------
+  const spring = 'cubic-bezier(.3, 1.6, .5, 1)';
+  on('hit', ({ piece, vel }) => {
+    const g = pieces.get(piece === 'open' ? 'hat' : piece);
+    if (!g || !inView) return;
+    g.classList.add('is-hit');
+    setTimeout(() => g.classList.remove('is-hit'), 140);
+    if (calm) return;
+    const part = (s: string) => g.querySelector(s);
+    part('.squash')?.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.015 * vel}, ${1 - 0.04 * vel})`, offset: 0.2 }, { transform: 'scale(1)' }], { duration: 260, easing: spring });
+    part('.ripple')?.animate([{ transform: 'scale(.15)', opacity: 0.7 * vel }, { transform: 'scale(1)', opacity: 0 }], { duration: 420, easing: 'ease-out' });
+    const tilt = 5 * vel;
+    part('.swing')?.animate([0, tilt, -tilt * 0.7, tilt * 0.45, -tilt * 0.25, 0].map((a) => ({ transform: `rotate(${a}deg)` })), { duration: piece === 'hat' ? 320 : 1100, easing: 'ease-out' });
+    part('.shimmer')?.animate([{ opacity: 0.55 * vel }, { opacity: 0.12 }, { opacity: 0.3 * vel }, { opacity: 0 }], { duration: piece === 'hat' ? 260 : 900 });
+    part('.strings')?.animate([0, 2.4, -2.2, 1.8, -1.5, 1.1, -0.7, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'linear' });
+    for (const c of svg.querySelectorAll('.cone')) c.animate([{ opacity: 1 - 0.35 * vel }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+  });
+
+  // ---------- States beside the kit ----------
+  on('silent', ({ why }) => {
+    if (why === 'unavailable') { note.textContent = 'Sound isn’t available in this browser.'; return; }
+    if (note.querySelector('button')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'link';
+    b.textContent = 'Turn on';
+    b.addEventListener('click', () => { setSound(true); svg.focus({ preventScroll: true }); });
+    note.replaceChildren('Sound is off · ', b);
+  });
+  on('change', () => { if (state.sound && note.querySelector('button')) note.textContent = ''; });
+  on('tuning', ({ piece, on: show }) => {
+    const g = pieces.get(piece);
+    tune.hidden = !show;
+    if (!show || !g) return;
+    const k = kit.getBoundingClientRect(), r = g.querySelector('.pad')!.getBoundingClientRect();
+    tune.style.left = `${Math.min(Math.max(r.left + r.width / 2 - k.left, 70), k.width - 70)}px`;
+    tune.style.top = `${r.top + r.height / 2 - k.top}px`;
+  });
+</script>
+<p class="sr-only" id="kit-help">Space plays the kick, F the snare, J the hi-hat, K the crash, D the tom and L the ride. Tab moves between the drums.</p>
