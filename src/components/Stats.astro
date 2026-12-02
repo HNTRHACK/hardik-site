@@ -5,17 +5,21 @@ import { projects } from '../data/projects';
 import { wins, alsoBuilt, site } from '../data/site';
 
 type Day = { date: string; count: number; level: number };
-const days = github.days as Day[];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// Columns are weeks starting on Sunday, like GitHub's own graph.
-const lead = new Date(days[0]!.date + 'T00:00:00Z').getUTCDay();
-const cells: (Day | null)[] = [...Array(lead).fill(null), ...days];
-const weeks: (Day | null)[][] = [];
-for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+// The last 26 weeks, starting on a Sunday like GitHub's own graph.
+const all = github.days as Day[];
+const lastDate = new Date(all.at(-1)!.date + 'T00:00:00Z');
+const start = new Date(lastDate);
+start.setUTCDate(start.getUTCDate() - lastDate.getUTCDay() - 25 * 7);
+const days = all.filter((d) => d.date >= start.toISOString().slice(0, 10));
+const total = days.reduce((s, d) => s + d.count, 0);
+
+const weeks: Day[][] = [];
+for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
 let lastLabelAt = -3;
 const labels = weeks.map((w, i) => {
-  const first = w.find((d) => d?.date.endsWith('-01')) ?? (i === 0 ? w.find(Boolean) : undefined);
+  const first = w.find((d) => d.date.endsWith('-01')) ?? (i === 0 ? w[0] : undefined);
   if (!first || i - lastLabelAt < 3) return '';
   lastLabelAt = i;
   return MONTHS[Number(first.date.slice(5, 7)) - 1];
@@ -27,6 +31,7 @@ const monthName = (ym: string) => `${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice
 const fmt = (iso: string) =>
   new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const range = `${fmt(days[0]!.date)} to ${fmt(days.at(-1)!.date)}`;
+const label = (d: Day) => `${d.count} contribution${d.count === 1 ? '' : 's'} on ${fmt(d.date)}`;
 
 const nums = [
   { v: String(github.total), k: 'GitHub contributions in the last year' },
@@ -39,30 +44,29 @@ const nums = [
   <ul class="stats__nums">
     {nums.map((n) => (
       <li class="card num reveal">
-        <p class="num__v">{n.v}</p>
+        <p class="num__v"><span aria-hidden="true" data-count>{n.v}</span><span class="sr-only">{n.v}</span></p>
         <p class="num__k">{n.k}</p>
       </li>
     ))}
   </ul>
-  <div class="card heat">
+  <div class="card heat" data-reveal>
     <div class="heat__head">
-      <h3 class="label">Contributions on GitHub, <a href={site.github}>@{github.user}</a></h3>
+      <h3 class="label">Contributions on GitHub, last 6 months, <a href={site.github}>@{github.user}</a></h3>
       <p class="mono muted heat__swipe" aria-hidden="true">Swipe for earlier days →</p>
     </div>
-    <div class="heat__scroll" tabindex="0" role="region" aria-label="Contribution calendar, scrollable" data-heat-scroll>
-      <div role="img" aria-label={`${github.total} contributions from ${range}. Monthly totals follow in a table.`}>
-        <div class="heat__months mono" aria-hidden="true">{labels.map((l) => <span>{l}</span>)}</div>
-        <div class="heat__grid" aria-hidden="true">
-          {weeks.map((w) => (
-            <div class="wk">
-              {w.map((d) => d
-                ? <i class={d.level ? `l${d.level}` : undefined} title={`${d.count} contribution${d.count === 1 ? '' : 's'} on ${fmt(d.date)}`}></i>
-                : <i class="pad"></i>)}
-            </div>
-          ))}
-        </div>
+    <div class="heat__scroll" data-heat-scroll>
+      <div class="heat__months mono" aria-hidden="true">{labels.map((l) => <span>{l}</span>)}</div>
+      <div class="heat__grid" role="group" aria-label={`${total} contributions from ${range}. Arrow keys move between days. Monthly totals follow in a table.`}>
+        {weeks.map((w) => (
+          <div class="wk">
+            {w.map((d) => (
+              <i class={d.level ? `l${d.level}` : undefined} role="img" aria-label={label(d)} tabindex={d === days.at(-1) ? 0 : -1}></i>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
+    <p class="heat__tip mono" aria-hidden="true" data-heat-tip></p>
     <div class="heat__foot mono">
       <span>{range} · updated {fmt(github.fetchedAt)}</span>
       <span class="legend" aria-hidden="true">Less <i></i><i></i><i></i><i></i><i></i> More</span>
@@ -78,12 +82,63 @@ const nums = [
 </Section>
 
 <script>
-  // Start the calendar at the most recent week, and stagger the last columns' fade-in.
-  const box = document.querySelector<HTMLElement>('[data-heat-scroll]');
-  if (box) {
+  const heat = document.querySelector<HTMLElement>('.heat');
+  const box = heat?.querySelector<HTMLElement>('[data-heat-scroll]');
+  const tip = heat?.querySelector<HTMLElement>('[data-heat-tip]');
+  if (heat && box && tip) {
+    // Start at the most recent week; columns fade in left to right.
     box.scrollLeft = box.scrollWidth;
-    box.querySelectorAll<HTMLElement>('.wk').forEach((w, i, all) => {
-      w.style.transitionDelay = `${Math.max(0, i - all.length + 30) * 18}ms`;
+    box.querySelectorAll<HTMLElement>('.wk').forEach((w, i) => w.style.setProperty('--c', String(i)));
+
+    // "N contributions on <date>" next to the hovered or focused day.
+    const cells = [...box.querySelectorAll<HTMLElement>('.wk i')];
+    const point = (cell: HTMLElement) => {
+      const h = heat.getBoundingClientRect();
+      const c = cell.getBoundingClientRect();
+      tip.textContent = cell.getAttribute('aria-label');
+      tip.classList.add('is-on');
+      const x = Math.min(Math.max(c.left + c.width / 2 - h.left, tip.offsetWidth / 2 + 8), h.width - tip.offsetWidth / 2 - 8);
+      tip.style.left = `${x}px`;
+      tip.style.top = `${c.top - h.top - 8}px`;
+    };
+    const hide = () => tip.classList.remove('is-on');
+    box.addEventListener('pointerover', (e) => { if (cells.includes(e.target as HTMLElement)) point(e.target as HTMLElement); });
+    box.addEventListener('pointerleave', hide);
+    box.addEventListener('focusin', (e) => point(e.target as HTMLElement));
+    box.addEventListener('focusout', hide);
+    box.addEventListener('scroll', hide, { passive: true });
+
+    // Roving focus: arrows move a day (up/down) or a week (left/right).
+    const step: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
+    box.addEventListener('keydown', (e) => {
+      const i = cells.indexOf(e.target as HTMLElement);
+      if (i < 0) return;
+      const j = e.key === 'Home' ? 0 : e.key === 'End' ? cells.length - 1 : i + (step[e.key] ?? NaN);
+      if (Number.isNaN(j)) return;
+      e.preventDefault();
+      const next = cells[Math.min(Math.max(j, 0), cells.length - 1)]!;
+      cells[i]!.tabIndex = -1;
+      next.tabIndex = 0;
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      point(next);
     });
+  }
+
+  // Numbers count up from zero when their card is revealed.
+  if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    for (const el of document.querySelectorAll<HTMLElement>('[data-count]')) {
+      const final = el.textContent!;
+      el.closest('.reveal')!.addEventListener('reveal', () => {
+        const t0 = performance.now();
+        const frame = (now: number) => {
+          const t = Math.min(1, (now - t0) / 1200);
+          const e = 1 - (1 - t) ** 3;
+          el.textContent = final.replace(/\d+/g, (n) => String(Math.round(Number(n) * e)));
+          if (t < 1) requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }, { once: true });
+    }
   }
 </script>
