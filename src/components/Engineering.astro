@@ -1,0 +1,115 @@
+---
+import Section from './Section.astro';
+import { github, freshness, date, plural } from '../data/github';
+import { projects } from '../data/projects';
+import { site } from '../data/site';
+import lighthouse from '../data/lighthouse.json';
+import vercel from '../../vercel.json';
+
+const { repos, pinned, activity, facts, calendar, ci } = github;
+
+// Language bar: widths as SVG units, 2 units of gap between segments.
+let x = 0;
+const langs = (repos?.languages ?? []).map((l, i) => {
+  const w = (l.bytes / repos!.total) * 1000;
+  const seg = { ...l, i: i + 1, x, w: Math.max(1.5, w - 3), pct: w / 10 };
+  x += w;
+  return seg;
+});
+const pct = (n: number) => (n < 0.1 ? '<0.1%' : `${n.toFixed(1)}%`);
+
+const active = calendar?.days.filter((d) => d.count > 0).length ?? 0;
+let streak = 0, run = 0;
+for (const d of calendar?.days ?? []) streak = Math.max(streak, (run = d.count ? run + 1 : 0));
+
+const nums = [
+  ...(activity ? [{ v: String(activity.commits30), k: 'Public commits, 30 days' }, { v: String(activity.commits90), k: 'Public commits, 90 days' }] : []),
+  ...(calendar ? [{ v: String(active), k: 'Active days, last year' }, { v: plural(streak, 'day'), k: 'Longest streak, last year' }] : []),
+];
+
+const live = projects.filter((p) => p.links.live);
+const headers = vercel.headers[0]!.headers.map((h) => h.key);
+const hashed = vercel.headers[0]!.headers.some((h) => h.key === 'Content-Security-Policy' && h.value.includes('sha256-'));
+const runs = lighthouse.runs as { page: string; device: string; performance: number; accessibility: number; bestPractices: number; seo: number }[];
+---
+<Section id="engineering">
+  {repos && (
+    <div class="reveal">
+      <h3 class="label">Languages</h3>
+      <svg class="langs" viewBox="0 0 1000 8" preserveAspectRatio="none" aria-hidden="true">
+        {langs.map((l) => <rect x={l.x} width={l.w} height="8" fill="#8FB0C8" />)}
+      </svg>
+      <ol class="langs__list">
+        {langs.map((l) => <li><span class="mono muted" aria-hidden="true">{l.i}</span> {l.name} <span class="mono muted">{pct(l.pct)}</span></li>)}
+      </ol>
+      <p class="fresh mono">Share of bytes across {plural(repos.publicRepos, 'public repo')}, left to right, bundled libraries included. {freshness(repos)}</p>
+    </div>
+  )}
+
+  {nums.length > 0 && (
+    <>
+      <h3 class="label sub reveal">Activity</h3>
+      <ul class="nums">
+        {nums.map((n) => (
+          <li class="reveal">
+            <p class="num__v"><span aria-hidden="true" data-count>{n.v}</span><span class="sr-only">{n.v}</span></p>
+            <p class="num__k">{n.k}</p>
+          </li>
+        ))}
+      </ul>
+      <p class="fresh mono">{freshness(activity ?? calendar!)}</p>
+    </>
+  )}
+
+  <h3 class="label sub reveal">Tests and live builds</h3>
+  <ul class="rows rows--tight proof">
+    {facts?.items.map((f) => (
+      <li class="row row--no reveal"><span class="proof__n">{f.value}</span><span>{f.text}</span><a class="mono" href={f.url}>{f.repo}/{f.source}</a></li>
+    ))}
+    {live.map((p) => <li class="row row--no reveal"><span class="proof__n">Live</span><span>{p.title} is deployed</span><a class="mono" href={p.links.live}>{new URL(p.links.live!).host}</a></li>)}
+  </ul>
+  {facts && <p class="fresh mono">{freshness(facts)}</p>}
+
+  {pinned && (
+    <>
+      <h3 class="label sub reveal">{pinned.fromPins ? 'Pinned on GitHub' : 'Selected repos'}</h3>
+      <ul class="pins">
+        {pinned.items.map((r) => (
+          <li class="pin reveal">
+            <h4 class="title"><a href={r.url}>{r.name}</a></h4>
+            {r.description && <p>{r.description}</p>}
+            <p class="muted mono">
+              {[r.language, plural(r.commits, 'commit'), r.stars > 0 && plural(r.stars, 'star'), `last commit ${date(r.lastCommit)}`].filter(Boolean).join(' · ')}
+            </p>
+            {r.live && <p><a class="mono" href={r.live}>{new URL(r.live).host}</a></p>}
+          </li>
+        ))}
+      </ul>
+      <p class="fresh mono">{freshness(pinned)}</p>
+    </>
+  )}
+
+  <h3 class="label sub reveal">How this site runs</h3>
+  <table class="runs reveal">
+    <tbody>
+      {ci && <tr><th scope="row">CI</th><td><span class="badge">{ci.conclusion === 'success' ? '✓ Passing' : '✕ Failing'}</span> <a href={ci.url}>Run from {date(ci.ranAt)}</a></td></tr>}
+      <tr><th scope="row">Every push</th><td>Types, build, links, Lighthouse 95+ in <a href={`${site.github}/hardik-site/blob/main/.github/workflows/ci.yml`}>GitHub Actions</a></td></tr>
+      {runs.length > 0 && (
+        <tr>
+          <th scope="row">Lighthouse</th>
+          <td>
+            <ul>
+              {runs.map((r) => <li><span class="mono">{r.page} {r.device}</span> {r.performance} / {r.accessibility} / {r.bestPractices} / {r.seo}</li>)}
+            </ul>
+            <p class="muted">Performance / accessibility / best practices / SEO. {lighthouse.source}, {date(lighthouse.at)}</p>
+          </td>
+        </tr>
+      )}
+      <tr><th scope="row">Security</th><td>{hashed && 'Hashed script policy, '}{headers.length} security headers</td></tr>
+      <tr><th scope="row">Caching</th><td>Assets one year, pages always fresh</td></tr>
+      <tr><th scope="row">JavaScript</th><td>60 KB budget, drums load on the first hit</td></tr>
+      <tr><th scope="row">Dependencies</th><td>Weekly Dependabot updates</td></tr>
+      <tr><th scope="row">Hosting</th><td>Static files, set up for Vercel</td></tr>
+    </tbody>
+  </table>
+</Section>

@@ -1,0 +1,38 @@
+{
+ "at": "2026-12-02",
+ "source": "Local run",
+ "runs": [
+  {
+   "page": "/",
+   "device": "mobile",
+   "performance": 98,
+   "accessibility": 100,
+   "bestPractices": 100,
+   "seo": 100
+  },
+  {
+   "page": "/",
+   "device": "desktop",
+   "performance": 100,
+   "accessibility": 100,
+   "bestPractices": 100,
+   "seo": 100
+  },
+  {
+   "page": "/work/omen/",
+   "device": "mobile",
+   "performance": 100,
+   "accessibility": 100,
+   "bestPractices": 100,
+   "seo": 100
+  },
+  {
+   "page": "/work/omen/",
+   "device": "desktop",
+   "performance": 100,
+   "accessibility": 100,
+   "bestPractices": 100,
+   "seo": 100
+  }
+ ]
+}
