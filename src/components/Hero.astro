@@ -1,11 +1,24 @@
 ---
 import { hero, whatIDo, site } from '../data/site';
+import github from '../data/github.json';
+import { ago } from '../scripts/ago';
+
+const words = hero.intro.split(' ');
+const latest = github.latest as { message: string; repo: string; url: string; at: string } | null;
+const message = latest && (latest.message.length > 64 ? `${latest.message.slice(0, 63).trimEnd()}…` : latest.message);
 ---
-<section class="wrap hero" id="top" aria-labelledby="hero-title">
+<section class="wrap hero" id="top" aria-labelledby="hero-title" data-hero>
   <div class="grid hero__grid">
     <div class="hero__card">
       <div class="hero__circle" aria-hidden="true"></div>
-      <h1 class="hero__title" id="hero-title">{hero.intro}</h1>
+      <div>
+        <h1 class="hero__title" id="hero-title">{words.map((w, i) => <><span class="w"><span>{w}</span></span>{i < words.length - 1 && ' '}</>)}</h1>
+        {latest && (
+          <p class="hero__now mono">
+            Currently building: {message} · <a href={latest.url}>{latest.repo}</a> · <time datetime={latest.at} data-ago>{ago(latest.at)}</time>
+          </p>
+        )}
+      </div>
       <div class="hero__foot">
         <a class="hero__scroll" href="#about">Scroll <span aria-hidden="true">↓</span></a>
         <p class="hero__meta">{site.role} · <a href="#hi">Open to internships</a></p>
@@ -24,3 +37,50 @@ import { hero, whatIDo, site } from '../data/site';
     </div>
   </div>
 </section>
+
+<script>
+  import { ago } from '../scripts/ago';
+
+  const time = document.querySelector<HTMLTimeElement>('[data-ago]');
+  if (time) time.textContent = ago(time.dateTime);
+
+  const hero = document.querySelector<HTMLElement>('[data-hero]')!;
+  if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    // Group words into rendered lines (after the web font settles) so each line slides up in turn.
+    const wait = new Promise((r) => setTimeout(r, 800));
+    Promise.race([document.fonts.ready, wait]).then(() => {
+      let line = -1, top = -Infinity;
+      for (const w of hero.querySelectorAll<HTMLElement>('.hero__title .w')) {
+        if (w.offsetTop > top + 4) { line++; top = w.offsetTop; }
+        w.style.setProperty('--l', String(line));
+      }
+      requestAnimationFrame(() => hero.classList.add('is-in'));
+    });
+
+    // The marigold circle drifts toward the cursor (at most 40px) and breathes when idle.
+    const card = hero.querySelector<HTMLElement>('.hero__card')!;
+    const circle = hero.querySelector<HTMLElement>('.hero__circle')!;
+    let tx = 0, ty = 0, x = 0, y = 0, raf = 0, idle = 0;
+    const step = () => {
+      x += (tx - x) * 0.08;
+      y += (ty - y) * 0.08;
+      circle.style.translate = `${x.toFixed(2)}px ${y.toFixed(2)}px`;
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.1 ? requestAnimationFrame(step) : 0;
+    };
+    const go = () => { if (!raf) raf = requestAnimationFrame(step); };
+    card.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = circle.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2 - x);
+      const dy = e.clientY - (r.top + r.height / 2 - y);
+      const k = (Math.min(1, Math.hypot(dx, dy) / 400) * 40) / (Math.hypot(dx, dy) || 1);
+      tx = dx * k;
+      ty = dy * k;
+      go();
+      circle.classList.add('is-moving');
+      clearTimeout(idle);
+      idle = window.setTimeout(() => circle.classList.remove('is-moving'), 1200);
+    });
+    card.addEventListener('pointerleave', () => { tx = ty = 0; go(); });
+  }
+</script>

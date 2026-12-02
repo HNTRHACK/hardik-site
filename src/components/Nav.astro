@@ -12,11 +12,14 @@ const href = (id: string) => (home ? `#${id}` : `/#${id}`);
         {sections.map((s) => <li><a class="nav__link" href={href(s.id)} data-section={s.id}>{s.label}</a></li>)}
       </ul>
     </nav>
-    <ul class="nav__social" aria-label="Profiles">
-      <li><a class="nav__link" href={site.github} rel="me">GitHub</a></li>
-      <li><a class="nav__link" href={site.linkedin} rel="me">LinkedIn</a></li>
-    </ul>
-    <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-menu" data-nav-toggle>Menu</button>
+    <div class="nav__end">
+      <p class="nav__clock mono" data-clock>Mumbai · <time>00:00</time></p>
+      <ul class="nav__social" aria-label="Profiles">
+        <li><a class="nav__link" href={site.github} rel="me">GitHub</a></li>
+        <li><a class="nav__link" href={site.linkedin} rel="me">LinkedIn</a></li>
+      </ul>
+      <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-menu" data-nav-toggle>Menu</button>
+    </div>
   </div>
   <div class="nav__menu" id="nav-menu" data-nav-menu>
     <nav class="wrap" aria-label="Sections and profiles">
@@ -44,6 +47,16 @@ const href = (id: string) => (home ? `#${id}` : `/#${id}`);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && menu.classList.contains('is-open')) { setOpen(false); toggle.focus(); }
   });
+
+  // Live time in Mumbai, refreshed on each new minute.
+  const clock = nav.querySelector<HTMLElement>('[data-clock]')!;
+  const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const tick = () => {
+    clock.querySelector('time')!.textContent = fmt.format(new Date());
+    clock.classList.add('is-on');
+    setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50);
+  };
+  tick();
 
   const onScroll = () => nav.classList.toggle('is-scrolled', scrollY > 8);
   addEventListener('scroll', onScroll, { passive: true });
