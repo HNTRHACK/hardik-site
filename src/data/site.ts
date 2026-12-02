@@ -16,20 +16,21 @@ export const site = {
     'Hardik Bhatia is a full-stack and AI developer and Computer Engineering student in Mumbai. Gasless stablecoin checkouts, federated learning with differential privacy, and multilingual products.',
 };
 
+/** Clear label first, music subtitle second. `nav` is the short form for the header. */
 export const sections = [
-  { id: 'about', label: 'About' },
-  { id: 'experience', label: 'Experience' },
-  { id: 'work', label: 'Work' },
-  { id: 'wins', label: 'Wins & projects' },
-  { id: 'fun', label: 'Built for fun' },
-  { id: 'stats', label: 'Stats' },
-  { id: 'hi', label: 'Say hi' },
+  { id: 'about', label: 'About', nav: 'About', sub: 'Verse' },
+  { id: 'work', label: 'Work', nav: 'Work', sub: 'The setlist' },
+  { id: 'engineering', label: 'Engineering', nav: 'Engineering', sub: 'Behind the desk' },
+  { id: 'tour', label: 'Hackathons & experience', nav: 'Experience', sub: 'Tour dates' },
+  { id: 'fun', label: 'Built for fun', nav: 'Built for fun', sub: 'B-side' },
+  { id: 'stats', label: 'Stats', nav: 'Stats', sub: 'My year in beats' },
+  { id: 'hi', label: 'Say hi', nav: 'Say hi', sub: 'Count me in' },
 ] as const;
 
 export type SectionId = (typeof sections)[number]['id'];
 
 export const hero = {
-  intro: 'Hardik Bhatia builds AI systems and full-stack products in Mumbai.',
+  intro: 'Builds AI systems and full-stack products in Mumbai.',
 };
 
 export const whatIDo = [
@@ -47,25 +48,18 @@ export const whatIDo = [
   },
 ];
 
-export const summaries: Record<SectionId, string> = {
-  about: 'Third-year Computer Engineering student in Mumbai.',
-  experience: 'A student tech society, a university lab and a 24-hour hackathon.',
-  work: 'Six projects from 2026. Four solo, two with a team, and the team pages say which part was mine.',
-  wins: 'Four hackathons since 2024, and the smaller things I built along the way.',
-  fun: 'Things I made because I wanted to see if they would work.',
-  stats: 'Pulled from GitHub when this site was built.',
-  hi: 'Looking for a Summer 2027 internship. Mumbai or remote.',
-};
-
 export const about = {
   bio: [
     'I’m a third-year Computer Engineering student at K.J. Somaiya School of Engineering, Mumbai. At ETHGlobal Mumbai 2026 I built three projects: OMEN, ChaiPay and CareSeal. Before that came Mind Mates at Mumbai Hacks and a team entry at Smart India Hackathon.',
     'I like work where honesty is part of the spec: a dashboard where every metric traces back to data, a payment flow that says out loud which parts are a demo. Away from the editor I’m Joint Operations & PR Head at CSI KJSSE, running events for 400+ people at a time.',
   ],
+  music: 'I play drums and guitar, rock and pop. Linkin Park are my favourite band and an influence.',
+  // The band's own YouTube upload. A link only: no player, no audio.
+  track: { title: 'Waiting for the End', artist: 'Linkin Park', href: 'https://www.youtube.com/watch?v=5qF_qbaWt3Q' },
   now: [
     'In my third year of B.E. Computer Engineering.',
     'Running operations and PR for CSI KJSSE.',
-    'Looking for a Summer 2027 internship.',
+    'Looking for a Summer 2027 internship, in Mumbai or remote.',
   ],
   education: [
     { period: '2024 – 2028', title: 'B.E. Computer Engineering', org: 'K.J. Somaiya School of Engineering, Somaiya Vidyavihar University' },
@@ -115,11 +109,12 @@ export const experience = [
   },
 ];
 
+// `city` is left empty where it isn't recorded; the column is then blank.
 export const wins = [
-  { year: '2026', event: 'ETHGlobal Mumbai', fact: 'Selected for the 36-hour Ethereum hackathon (500+ builders). Built OMEN, ChaiPay and CareSeal.' },
-  { year: '2026', event: 'BigD Datathon', fact: 'Frontend lead on ORION, AI traffic forecasting for Mumbai.' },
-  { year: '2025', event: 'Mumbai Hacks', fact: 'Shipped Mind Mates, a full-stack AI platform, in 24 hours.' },
-  { year: '2024', event: 'Smart India Hackathon', fact: 'Built and pitched a solution to a real-world problem statement at India’s national hackathon.' },
+  { year: '2026', event: 'ETHGlobal Mumbai', city: 'Mumbai', fact: 'Selected for the 36-hour Ethereum hackathon (500+ builders). Built OMEN, ChaiPay and CareSeal.' },
+  { year: '2026', event: 'BigD Datathon', city: '', fact: 'Frontend lead on ORION, AI traffic forecasting for Mumbai.' },
+  { year: '2025', event: 'Mumbai Hacks', city: 'Mumbai', fact: 'Shipped Mind Mates, a full-stack AI platform, in 24 hours.' },
+  { year: '2024', event: 'Smart India Hackathon', city: 'India', fact: 'Built and pitched a solution to a real-world problem statement at India’s national hackathon.' },
 ];
 
 export const alsoBuilt = [
@@ -131,19 +126,10 @@ export const alsoBuilt = [
   { title: 'SWDC Virtual Lab', line: 'Responsive React interfaces for a platform where students run engineering experiments online.', stack: 'React, REST APIs', context: 'K.J. Somaiya, 2025' },
 ];
 
-// "Off the clock" cards. Hidden on the live page until `show` is true.
-// Fill in `body` for each card (one or two short lines), then set show: true.
-// Cards with an empty body are never rendered.
-export const offTheClock = {
-  show: false,
-  cards: [
-    { label: 'Reading', body: '' },
-    { label: 'Listening', body: '' },
-    { label: 'Playing', body: '' },
-    { label: 'Watching', body: '' },
-    { label: 'Making', body: '' },
-  ],
-};
+export const offTheClock = [
+  { label: 'Badminton', body: 'Intermediate' },
+  { label: 'Guitar', body: 'Rock and pop' },
+];
 
 export const lane = {
   title: 'Hardik’s Lane',
