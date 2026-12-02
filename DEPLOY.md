@@ -16,8 +16,8 @@ npm run preview   # open http://localhost:4321 and click around
 ```
 
 `npm run build` first runs `scripts/fetch-github.mjs`, which refreshes
-`src/data/github.json` (the contribution heatmap and repo count). If GitHub
-can't be reached it keeps the committed copy, so the build never fails on it.
+`src/data/github.json`. If part of GitHub can't be reached it keeps the committed
+copy of that part and the page says "Data from <date>", so the build never fails on it.
 
 ## 2. Create the GitHub repo
 
@@ -45,9 +45,9 @@ git push -u origin main
    - `SITE_URL` = the final URL with no trailing slash, e.g.
      `https://hardik-site.vercel.app`. Used for canonical links, Open Graph
      images and the sitemap. If you skip it, that default is used.
-   - Optional: `GITHUB_TOKEN` = a fine-grained token with no extra
-     permissions (public data only). With it the heatmap comes from GitHub's
-     GraphQL API instead of the public contributions page.
+   - Recommended: `GITHUB_TOKEN` = a fine-grained token with no extra
+     permissions (public data only). A build makes about 35 API calls, and without
+     a token GitHub allows 60 an hour per IP address, which Vercel's builds share.
 4. **Deploy**.
 
 If Vercel gives the project a different URL (for example because
