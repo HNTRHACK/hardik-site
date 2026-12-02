@@ -1,11 +1,11 @@
 <script>
-  // Site-wide motion. Everything here is skipped when the visitor prefers reduced motion.
-  const motion = matchMedia('(prefers-reduced-motion: no-preference)').matches && 'IntersectionObserver' in window;
+  // Site-wide motion, on the beat. Everything here is skipped with reduced motion.
+  import { calm, SIXTEENTH } from '../scripts/transport';
 
-  if (motion) {
-    // Staggered reveal: items that enter together animate one after another, in document
-    // order (so grids go left to right, top to bottom), 80ms apart and never more than
-    // 600ms late. Only items still below the fold are hidden, so nothing visible blinks.
+  if (!calm) {
+    // Items that enter together land one sixteenth note apart, in document order, and never
+    // more than a beat late. Only items still below the fold are hidden, so nothing blinks.
+    const gap = SIXTEENTH * 1000;
     let queueEnd = 0;
     const io = new IntersectionObserver((entries) => {
       const now = performance.now();
@@ -16,11 +16,11 @@
         .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
         .forEach((el) => {
           io.unobserve(el);
-          el.style.setProperty('--i', ((queueEnd - now) / 80).toFixed(2));
-          queueEnd = Math.min(queueEnd + 80, now + 600);
+          el.style.setProperty('--wait', `${(queueEnd - now).toFixed(0)}ms`);
+          queueEnd = Math.min(queueEnd + gap, now + gap * 4);
           el.classList.add('in');
-          el.dispatchEvent(new Event('reveal'));
-          // Hand the element back to its normal styles (hover lifts etc.) once it has landed.
+          el.querySelectorAll<HTMLElement>('[data-count]').forEach(countUp);
+          // Hand the element back to its normal styles once it has landed.
           const done = (e: TransitionEvent) => {
             if (e.target !== el || e.propertyName !== 'transform') return;
             el.classList.remove('pre', 'in');
@@ -28,7 +28,7 @@
           };
           el.addEventListener('transitionend', done);
         });
-    }, { threshold: 0.15 });
+    }, { threshold: 0.1 });
     requestAnimationFrame(() => {
       for (const el of document.querySelectorAll<HTMLElement>('.reveal, [data-reveal]')) {
         if (el.getBoundingClientRect().top < innerHeight) continue;
@@ -37,11 +37,23 @@
       }
     });
 
-    // Slideshows only run while on screen.
+    const countUp = (el: HTMLElement) => {
+      const final = el.textContent!;
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, Math.max(0, (now - t0) / 1250));
+        const e = 1 - (1 - t) ** 3;
+        el.textContent = t < 1 ? final.replace(/\d+/g, (n) => String(Math.round(Number(n) * e))) : final;
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+
+    // The slideshow only runs while on screen.
     const play = new IntersectionObserver((entries) => {
       for (const e of entries) e.target.classList.toggle('is-playing', e.isIntersecting);
     });
-    document.querySelectorAll('[data-play]').forEach((el) => play.observe(el));
+    document.querySelectorAll('[data-slideshow]').forEach((el) => play.observe(el));
 
     // Desktop parallax: in two-column grids the right column lags by up to 60px while the
     // grid crosses the viewport, then settles. One rAF per scroll, only while a grid is visible.
@@ -66,8 +78,8 @@
     addEventListener('scroll', schedule, { passive: true });
     wide.addEventListener('change', schedule);
 
-    // Magnetic buttons: pills lean up to 6px toward the cursor.
-    if (matchMedia('(hover: hover)').matches) {
+    // Magnetic buttons: pills lean up to 6px toward the cursor (laptops only).
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
       for (const b of document.querySelectorAll<HTMLElement>('.pill')) {
         b.addEventListener('pointermove', (e) => {
           const r = b.getBoundingClientRect();

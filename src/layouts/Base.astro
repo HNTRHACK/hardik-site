@@ -1,8 +1,11 @@
 ---
 import '../styles/global.css';
 import geistUrl from '../assets/fonts/geist.woff2?url';
+import antonUrl from '../assets/fonts/anton.woff2?url';
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
+import Transport from '../components/Transport.astro';
+import Reveal from '../components/Reveal.astro';
 import { site } from '../data/site';
 
 interface Props {
@@ -13,9 +16,11 @@ interface Props {
   jsonLd?: object[];
   /** Section links in the nav point to "/#id" instead of "#id" off the home page. */
   home?: boolean;
+  /** Section the nav marks as current on pages other than home. */
+  current?: string;
 }
 
-const { title, description, og, jsonLd = [], home = false } = Astro.props;
+const { title, description, og, jsonLd = [], home = false, current } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = new URL(`/og/${og}.png`, Astro.site).href;
 const siteUrl = new URL('/', Astro.site).href;
@@ -46,14 +51,15 @@ const ld = JSON.stringify(graph).replace(/</g, '\\u003c');
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- Hidden start states for motion apply only under .js. Allowed by its hash in vercel.json's CSP. -->
     <script is:inline>document.documentElement.classList.add('js')</script>
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="preload" href={geistUrl} as="font" type="font/woff2" crossorigin />
-    <meta name="theme-color" content="#0E0E0C" />
+    {home && <link rel="preload" href={antonUrl} as="font" type="font/woff2" crossorigin />}
+    <meta name="theme-color" content="#0B3954" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -79,10 +85,13 @@ const ld = JSON.stringify(graph).replace(/</g, '\\u003c');
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <Nav home={home} />
+    <a class="skip needs-js" href="#transport">Skip to player</a>
+    <Nav home={home} current={current} />
     <main id="main" tabindex="-1">
       <slot />
     </main>
     <Footer home={home} />
+    <Transport />
+    <Reveal />
   </body>
 </html>

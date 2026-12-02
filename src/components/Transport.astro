@@ -1,0 +1,73 @@
+---
+// The one place for audio control, docked at the bottom of every page.
+import { riff } from '../data/riff';
+import source from '../data/riff.ts?raw';
+import { parseRiff } from '../data/parse-riff';
+---
+<section class="transport" id="transport" aria-label="Player" tabindex="-1" data-bpm={riff.bpm} data-riff={JSON.stringify(parseRiff(riff, source))}>
+  <button class="transport__play" type="button" aria-pressed="false" data-transport-play>
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="i-play" d="M3 1.5v13l11-6.5z" /><path class="i-stop" d="M2.5 2.5h11v11h-11z" /></svg>
+    <span data-transport-label>Play groove</span>
+  </button>
+  <fieldset class="mode">
+    <legend class="sr-only">Groove</legend>
+    {['Drums', 'Guitar', 'Both'].map((m) => (
+      <label><input class="sr-only" type="radio" name="groove" value={m.toLowerCase()} checked={m === 'Drums'} /><span>{m}</span></label>
+    ))}
+  </fieldset>
+  <p class="transport__now"><span class="led" aria-hidden="true" data-led></span><span data-now><span class="transport__pre" data-pre></span><span data-what>Nothing playing</span></span></p>
+  <p class="transport__tempo mono"><span aria-hidden="true">♩ = {riff.bpm}</span><span class="sr-only">{riff.bpm} beats per minute</span></p>
+  <button class="transport__sound" type="button" aria-pressed="true" data-sound>
+    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5v5h3l4 3.5V4L6 7.5z" /><path class="i-on" d="M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" /><path class="i-off" d="M13.5 8l4 4M17.5 8l-4 4" /></svg>
+    <span data-sound-label>Sound on</span>
+  </button>
+  <p class="sr-only" aria-live="polite" data-say></p>
+</section>
+
+<script>
+  import { bindButtons, calm, mode, on, setMode, setSound, state, toggle, tracks, type Mode } from '../scripts/transport';
+
+  const bar = document.querySelector<HTMLElement>('.transport')!;
+  const playButton = bar.querySelector<HTMLButtonElement>('[data-transport-play]')!;
+  const label = bar.querySelector<HTMLElement>('[data-transport-label]')!;
+  const pre = bar.querySelector<HTMLElement>('[data-pre]')!;
+  const what = bar.querySelector<HTMLElement>('[data-what]')!;
+  const led = bar.querySelector<HTMLElement>('[data-led]')!;
+  const sound = bar.querySelector<HTMLButtonElement>('[data-sound]')!;
+  const soundLabel = sound.querySelector<HTMLElement>('[data-sound-label]')!;
+  const say = bar.querySelector<HTMLElement>('[data-say]')!;
+
+  const paint = () => {
+    const playing = state.playing ? tracks.get(state.playing) : undefined;
+    const selected = tracks.get(state.selected);
+    bar.classList.toggle('is-playing', !!playing);
+    playButton.setAttribute('aria-pressed', String(!!playing));
+    label.textContent = playing ? 'Stop' : `Play ${selected?.name ?? 'groove'}`;
+    const audible = playing && !state.broken && !state.loading;
+    pre.textContent = audible ? `${state.sound ? 'Now playing' : 'Playing silently'}: ` : '';
+    what.textContent = state.broken ? 'No sound in this browser' : !playing ? 'Nothing playing' : state.loading ? 'Tuning the kit…' : (playing.now ?? playing.name);
+    sound.setAttribute('aria-pressed', String(state.sound));
+    soundLabel.textContent = state.sound ? 'Sound on' : 'Sound off';
+    bar.classList.toggle('is-broken', state.broken);
+  };
+  for (const r of bar.querySelectorAll<HTMLInputElement>('[name=groove]')) {
+    r.checked = r.value === mode;
+    r.addEventListener('change', () => setMode(r.value as Mode));
+  }
+  playButton.addEventListener('click', () => toggle(state.playing ?? state.selected));
+  sound.addEventListener('click', () => setSound(!state.sound));
+  on('change', paint);
+  on('say', (text) => { say.textContent = text; });
+  on('beat', () => {
+    if (!calm) led.animate([{ opacity: 1 }, { opacity: 0.25 }], { duration: 420, easing: 'ease-out' });
+  });
+  // A muted hit nudges the visitor towards the switch, once.
+  let nudged = false;
+  on('silent', ({ why }) => {
+    if (why !== 'off' || nudged) return;
+    nudged = true;
+    if (!calm) sound.animate([{ scale: 1 }, { scale: 1.12 }, { scale: 1 }], { duration: 625, easing: 'ease-out' });
+  });
+  bindButtons();
+  paint();
+</script>

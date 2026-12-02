@@ -1,15 +1,16 @@
 ---
 import { site, sections } from '../data/site';
 
-const { home = false } = Astro.props as { home?: boolean };
+const { home = false, current } = Astro.props as { home?: boolean; current?: string };
 const href = (id: string) => (home ? `#${id}` : `/#${id}`);
+const mark = (id: string) => (current === id ? 'true' : undefined);
 ---
 <header class="nav" data-nav>
   <div class="wrap nav__inner">
-    <a class="nav__name" href={home ? '#top' : '/'}>{site.name}<span>Full-Stack & AI Developer</span></a>
+    <a class="nav__name" href={home ? '#top' : '/'}>{site.name}</a>
     <nav class="nav__links" aria-label="Sections">
       <ul>
-        {sections.map((s) => <li><a class="nav__link" href={href(s.id)} data-section={s.id}>{s.label}</a></li>)}
+        {sections.map((s) => <li><a class="nav__link" href={href(s.id)} data-section={s.id} aria-current={mark(s.id)}>{s.nav}</a></li>)}
       </ul>
     </nav>
     <div class="nav__end">
@@ -18,38 +19,55 @@ const href = (id: string) => (home ? `#${id}` : `/#${id}`);
         <li><a class="nav__link" href={site.github} rel="me">GitHub</a></li>
         <li><a class="nav__link" href={site.linkedin} rel="me">LinkedIn</a></li>
       </ul>
-      <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-menu" data-nav-toggle>Menu</button>
+      <button class="pill nav__toggle" type="button" aria-haspopup="dialog" data-menu-open>Menu</button>
     </div>
-  </div>
-  <div class="nav__menu" id="nav-menu" data-nav-menu>
-    <nav class="wrap" aria-label="Sections and profiles">
-      <ul>
-        {sections.map((s) => <li><a class="nav__link" href={href(s.id)} data-section={s.id}>{s.label}</a></li>)}
-        <li><a class="nav__link" href={site.github} rel="me">GitHub</a></li>
-        <li><a class="nav__link" href={site.linkedin} rel="me">LinkedIn</a></li>
-      </ul>
-    </nav>
   </div>
 </header>
 
-<script>
-  const nav = document.querySelector<HTMLElement>('[data-nav]')!;
-  const toggle = nav.querySelector<HTMLButtonElement>('[data-nav-toggle]')!;
-  const menu = nav.querySelector<HTMLElement>('[data-nav-menu]')!;
+<dialog class="menu" aria-label="Menu" data-menu>
+  <div class="menu__top"><span class="nav__name">{site.name}</span><button class="pill" type="button" data-menu-close>Close</button></div>
+  <nav aria-label="Sections and profiles">
+    <ul class="menu__list">
+      {sections.map((s, i) => (
+        <li><a href={href(s.id)} data-section={s.id} aria-current={mark(s.id)}><span class="mono" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>{s.label}</a></li>
+      ))}
+    </ul>
+    <ul class="menu__social">
+      <li><a class="pill" href={site.github} rel="me">GitHub</a></li>
+      <li><a class="pill" href={site.linkedin} rel="me">LinkedIn</a></li>
+    </ul>
+  </nav>
+</dialog>
 
-  const setOpen = (open: boolean) => {
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.textContent = open ? 'Close' : 'Menu';
-    menu.classList.toggle('is-open', open);
-  };
-  toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
-  menu.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) setOpen(false); });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && menu.classList.contains('is-open')) { setOpen(false); toggle.focus(); }
+<script>
+  // The menu is a modal dialog, so the browser handles Esc, keeping focus inside and
+  // returning it to the button. A history entry makes the phone's Back button close it too.
+  const menu = document.querySelector<HTMLDialogElement>('[data-menu]')!;
+  const opener = document.querySelector<HTMLButtonElement>('[data-menu-open]')!;
+  let leaving = false;
+  opener.addEventListener('click', () => {
+    menu.showModal();
+    history.pushState({ menu: true }, '');
   });
+  menu.querySelector('[data-menu-close]')!.addEventListener('click', () => menu.close());
+  addEventListener('popstate', () => { if (menu.open) { leaving = true; menu.close(); } });
+  menu.addEventListener('close', () => {
+    if (!leaving && history.state?.menu) history.back();
+    leaving = false;
+  });
+  menu.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest('a');
+    if (!a) return;
+    // The chosen page takes the place of the menu's history entry.
+    e.preventDefault();
+    leaving = true;
+    menu.close();
+    location.replace(a.href);
+  });
+  matchMedia('(min-width: 1100px)').addEventListener('change', (e) => { if (e.matches && menu.open) menu.close(); });
 
   // Live time in Mumbai, refreshed on each new minute.
-  const clock = nav.querySelector<HTMLElement>('[data-clock]')!;
+  const clock = document.querySelector<HTMLElement>('[data-clock]')!;
   const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const tick = () => {
     clock.querySelector('time')!.textContent = fmt.format(new Date());
@@ -58,15 +76,14 @@ const href = (id: string) => (home ? `#${id}` : `/#${id}`);
   };
   tick();
 
+  const nav = document.querySelector<HTMLElement>('[data-nav]')!;
   const onScroll = () => nav.classList.toggle('is-scrolled', scrollY > 8);
   addEventListener('scroll', onScroll, { passive: true });
   requestAnimationFrame(onScroll);
 
-  // Highlight the section currently in view.
+  // Highlight the section in view (home page only; other pages mark theirs in the HTML).
   const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-section]')];
-  const targets = [...new Set(links.map((a) => a.dataset.section!))]
-    .map((id) => document.getElementById(id))
-    .filter((el): el is HTMLElement => !!el);
+  const targets = [...new Set(links.map((a) => a.dataset.section!))].map((id) => document.getElementById(id)).filter((el) => !!el);
   if (targets.length) {
     const visible = new Map<string, boolean>();
     const io = new IntersectionObserver((entries) => {

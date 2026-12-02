@@ -1,28 +1,21 @@
 ---
-import { sections, summaries, type SectionId } from '../data/site';
+import { sections, type SectionId } from '../data/site';
 
-interface Props { id: SectionId; title?: string }
-const { id, title } = Astro.props;
+interface Props { id: SectionId }
+const { id } = Astro.props;
 const i = sections.findIndex((s) => s.id === id);
 const pad = (n: number) => String(n).padStart(2, '0');
-const heading = title ?? sections[i]!.label;
 // Each digit is a strip 0..d that rests on d; it rolls up from 0 when the section enters.
 const digits = pad(i + 1).split('').map((d) => Array.from({ length: Number(d) + 1 }, (_, n) => n));
 ---
 <section class="section wrap" id={id} aria-labelledby={`${id}-title`}>
-  <div class="grid">
-    <header class="section__head">
-      <div class="section__sticky">
-        <p class="section__count mono reveal">
-          <span class="sr-only">Section {i + 1} of {sections.length}</span>
-          <span aria-hidden="true">{digits.map((strip) => <span class="odo"><span>{strip.map((n) => <span>{n}</span>)}</span></span>)} / {pad(sections.length)}</span>
-        </p>
-        <h2 class="section__title reveal" id={`${id}-title`}>{heading}</h2>
-        <p class="section__summary reveal">{summaries[id]}</p>
-      </div>
-    </header>
-    <div class="section__body">
-      <slot />
-    </div>
-  </div>
+  <header class="section__head">
+    <p class="section__count mono reveal">
+      <span class="sr-only">Section {i + 1} of {sections.length}</span>
+      <span aria-hidden="true">{digits.map((strip) => <span class="odo"><span>{strip.map((n) => <span>{n}</span>)}</span></span>)} / {pad(sections.length)}</span>
+    </p>
+    <h2 class="section__title reveal" id={`${id}-title`}>{sections[i]!.label}</h2>
+    <p class="section__sub reveal">{sections[i]!.sub}</p>
+  </header>
+  <slot />
 </section>
