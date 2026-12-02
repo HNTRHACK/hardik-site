@@ -8,3 +8,5 @@ dist
 .claude/
 MORNING.md
 _review/
+.lighthouseci/
+test-results/
