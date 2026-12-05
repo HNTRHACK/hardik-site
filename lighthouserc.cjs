@@ -8,7 +8,9 @@ module.exports = {
       staticDistDir: './dist',
       url: ['http://localhost/', 'http://localhost/work/omen/'],
       numberOfRuns: 3,
-      settings: { ...(process.env.LH_DEVICE === 'desktop' && { preset: 'desktop' }), chromeFlags: '--headless=new --no-sandbox' },
+      // The page's live GitHub check is blocked: unauthenticated calls from shared CI machines are
+      // often rate-limited, which would score GitHub's limit, not the site.
+      settings: { ...(process.env.LH_DEVICE === 'desktop' && { preset: 'desktop' }), chromeFlags: '--headless=new --no-sandbox', blockedUrlPatterns: ['*api.github.com*'] },
     },
     assert: {
       assertions: {

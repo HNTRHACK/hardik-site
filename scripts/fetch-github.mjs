@@ -2,13 +2,15 @@
 // on its own in src/data/github.json: if GitHub can't be reached, the old block is kept
 // and marked stale, so the page says "Data from <date>" instead of "Updated <date>".
 // A block that was never fetched stays null and its part of the page is hidden.
-// A full run is about 35 API calls; GITHUB_TOKEN lifts the limit from 60 to 5000 an hour.
+// A full run is about 35 API calls; a token (GH_TOKEN, or GITHUB_TOKEN in Actions) lifts the
+// limit from 60 to 5000 an hour. It is only ever sent to api.github.com, never to the page.
 import { readFile, writeFile } from 'node:fs/promises';
 
 const USER = 'HNTRHACK';
 const OUT = new URL('../src/data/github.json', import.meta.url);
 const UA = { 'User-Agent': 'hardik-site-build' };
-const AUTH = process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {};
+const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+const AUTH = TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {};
 const PIN_FALLBACK = ['OMEN', 'chaipay', 'careseal', 'DUMPWISE', 'hardik-world', 'hardik-site'].map((r) => `${USER}/${r}`);
 
 // The six setlist rows and the repo each one plays.
