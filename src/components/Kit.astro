@@ -16,8 +16,8 @@ function drum(cx: number, cy: number, rx: number, ry: number, dx: number, dy: nu
 }
 
 // The palette in global.css, as SVG attributes.
-const CORAL = '#FF6663', ROSE = '#FFA3A1', SKY = '#BFD7EA', CYMBAL = '#8FB0C8', WHITE = '#FFFFFF';
-const BLUE = '#0B3954', LIFT = '#0F4466', LINE = '#1E5578', NAVY = '#05202F';
+const RED = '#FF2A1F', BONE = '#ECE8E1', GREY = '#9CA3AF', BLACK = '#0A0A0B', CHAR = '#121214', RAISED = '#1A1A1C', GREEN = '#39FF14', PINK = '#F5B8D4';
+const RIM = 'rgba(236,232,225,.14)';
 
 // Kick: front head towards us, shell running back to the right.
 const kick = drum(400, 498, 150, 160, 66, -36);
@@ -34,30 +34,30 @@ const cymbals = [
 <div class="kit" data-kit>
   <svg class="kit__svg" viewBox="0 0 800 730" role="img" aria-label="A drum kit under a spotlight, with Hardik Bhatia painted on the kick drum and a guitar leaning beside it">
     <g aria-hidden="true">
-      <path class="cone" d="M372 0H428L784 636A384 86 0 0 1 16 636Z" fill={LIFT} />
-      <path d="M170 592H630L716 694H84Z" fill={BLUE} stroke={LINE} stroke-width="3" />
-      <g fill="none" stroke={LINE} stroke-width="7" stroke-linecap="round">
+      <path class="cone" d="M372 0H428L784 636A384 86 0 0 1 16 636Z" fill={CHAR} />
+      <path d="M170 592H630L716 694H84Z" fill={BLACK} stroke={RIM} stroke-width="3" />
+      <g fill="none" stroke={GREY} stroke-width="7" stroke-linecap="round">
         <path d="M214 170L238 560M238 540L186 640M238 540L296 628M238 540L246 648" />
         <path d="M620 112L584 520M584 500L540 606M584 500L632 600" />
         <path d="M724 262V590M724 570L684 646M724 570L768 640M724 570L730 656" />
         <path d="M664 480V596M664 576L606 662M664 576L716 666M664 576L668 680" />
         <path d="M470 300L452 372" stroke-width="14" /><path d="M538 560L572 640M290 590L262 652" stroke-width="9" />
       </g>
-      <g fill={LINE}><circle cx="236" cy="500" r="8" /><circle cx="590" cy="440" r="8" /><circle cx="724" cy="520" r="7" /><circle cx="664" cy="560" r="7" /></g>
-      <g stroke={LINE} stroke-width="6" stroke-linecap="round" fill="none"><path d="M590 420Q628 408 664 432M626 474Q664 492 704 474" /></g>
+      <g fill={GREY}><circle cx="236" cy="500" r="8" /><circle cx="590" cy="440" r="8" /><circle cx="724" cy="520" r="7" /><circle cx="664" cy="560" r="7" /></g>
+      <g stroke={GREY} stroke-width="6" stroke-linecap="round" fill="none"><path d="M590 420Q628 408 664 432M626 474Q664 492 704 474" /></g>
     </g>
 
     {cymbals.map((c) => (
       <g class="pc pc--cymbal" data-piece={c.id} data-key={c.key.toLowerCase()} data-name={c.label}>
         <g transform={`rotate(${c.tilt} ${c.x} ${c.y})`}>
           <g class="swing">
-            <ellipse cx={c.x} cy={c.y + 4} rx={c.rx} ry={c.ry} fill={LINE} />
-            <ellipse cx={c.x} cy={c.y} rx={c.rx} ry={c.ry} fill={CYMBAL} />
-            <path d={`M${c.x} ${c.y}L${n(c.x - c.rx * 0.82)} ${n(c.y - c.ry * 0.57)}A${c.rx} ${c.ry} 0 0 1 ${n(c.x - c.rx * 0.42)} ${n(c.y - c.ry * 0.91)}ZM${c.x} ${c.y}L${n(c.x + c.rx * 0.9)} ${n(c.y + c.ry * 0.44)}A${c.rx} ${c.ry} 0 0 1 ${n(c.x + c.rx * 0.5)} ${n(c.y + c.ry * 0.87)}Z`} fill={SKY} opacity=".45" />
-            {[0.9, 0.78, 0.66, 0.54, 0.42].map((k) => <ellipse cx={c.x} cy={c.y} rx={n(c.rx * k)} ry={n(c.ry * k)} fill="none" stroke={LINE} stroke-width="1.5" />)}
-            <ellipse class="shimmer" cx={c.x} cy={c.y} rx={c.rx} ry={c.ry} fill={WHITE} opacity="0" />
-            <ellipse cx={c.x} cy={c.y - 1} rx="30" ry="11" fill={LINE} /><ellipse cx={c.x} cy={c.y - 6} rx="27" ry="12" fill={CYMBAL} stroke={LINE} stroke-width="2" />
-            <path d={`M${c.x} ${c.y - 14}v-22M${c.x - 9} ${c.y - 24}h18`} stroke={LINE} stroke-width="5" stroke-linecap="round" />
+            <ellipse cx={c.x} cy={c.y + 4} rx={c.rx} ry={c.ry} fill={RAISED} />
+            <ellipse cx={c.x} cy={c.y} rx={c.rx} ry={c.ry} fill={GREY} />
+            <path d={`M${c.x} ${c.y}L${n(c.x - c.rx * 0.82)} ${n(c.y - c.ry * 0.57)}A${c.rx} ${c.ry} 0 0 1 ${n(c.x - c.rx * 0.42)} ${n(c.y - c.ry * 0.91)}ZM${c.x} ${c.y}L${n(c.x + c.rx * 0.9)} ${n(c.y + c.ry * 0.44)}A${c.rx} ${c.ry} 0 0 1 ${n(c.x + c.rx * 0.5)} ${n(c.y + c.ry * 0.87)}Z`} fill={BONE} opacity=".45" />
+            {[0.9, 0.78, 0.66, 0.54, 0.42].map((k) => <ellipse cx={c.x} cy={c.y} rx={n(c.rx * k)} ry={n(c.ry * k)} fill="none" stroke={RAISED} stroke-width="1.5" />)}
+            <ellipse class="shimmer" cx={c.x} cy={c.y} rx={c.rx} ry={c.ry} fill={BONE} opacity="0" />
+            <ellipse cx={c.x} cy={c.y - 1} rx="30" ry="11" fill={RAISED} /><ellipse cx={c.x} cy={c.y - 6} rx="27" ry="12" fill={GREY} stroke={RAISED} stroke-width="2" />
+            <path d={`M${c.x} ${c.y - 14}v-22M${c.x - 9} ${c.y - 24}h18`} stroke={RAISED} stroke-width="5" stroke-linecap="round" />
           </g>
         </g>
         <rect class="pad" x={c.x - c.rx} y={c.y - 66} width={c.rx * 2} height="132" rx="60" />
@@ -67,13 +67,13 @@ const cymbals = [
 
     <g class="pc" data-piece="tom" data-key="d" data-name="Tom">
       <g class="squash">
-        <path d={tom.wall(180, 0)} fill={CORAL} />
-        <path d={tom.wall(96, 118)} fill={ROSE} />
-        {[150, 108, 66, 24].map((a) => <path d={`M${tom.p(a, 0.04)}L${tom.p(a, 0.96)}`} stroke={LINE} stroke-width="3" />)}
-        {[150, 108, 66, 24].map((a) => <path d={`M${tom.p(a, 0.36)}L${tom.p(a, 0.64)}`} stroke={LINE} stroke-width="9" stroke-linecap="round" />)}
-        <path d={`M${tom.p(180, 0.94)}A94 29 0 0 0 ${tom.p(0, 0.94)}`} fill="none" stroke={LINE} stroke-width="8" />
-        <ellipse cx="462" cy="206" rx="94" ry="29" fill={SKY} stroke={LINE} stroke-width="8" />
-        <ellipse cx="462" cy="206" rx="82" ry="23" fill="none" stroke={LINE} stroke-width="1.5" opacity=".5" />
+        <path d={tom.wall(180, 0)} fill={RED} />
+        <path d={tom.wall(96, 118)} fill={BONE} opacity=".22" />
+        {[150, 108, 66, 24].map((a) => <path d={`M${tom.p(a, 0.04)}L${tom.p(a, 0.96)}`} stroke={RAISED} stroke-width="3" />)}
+        {[150, 108, 66, 24].map((a) => <path d={`M${tom.p(a, 0.36)}L${tom.p(a, 0.64)}`} stroke={RAISED} stroke-width="9" stroke-linecap="round" />)}
+        <path d={`M${tom.p(180, 0.94)}A94 29 0 0 0 ${tom.p(0, 0.94)}`} fill="none" stroke={RAISED} stroke-width="8" />
+        <ellipse cx="462" cy="206" rx="94" ry="29" fill={BONE} stroke={RIM} stroke-width="8" />
+        <ellipse cx="462" cy="206" rx="82" ry="23" fill="none" stroke={RAISED} stroke-width="1.5" opacity=".5" />
         <ellipse class="ripple" cx="462" cy="206" rx="82" ry="23" />
       </g>
       <rect class="pad" x="366" y="172" width="196" height="158" rx="40" />
@@ -82,18 +82,17 @@ const cymbals = [
 
     <g class="pc" data-piece="kick" data-key=" " data-name="Hardik Bhatia kick drum">
       <g class="squash">
-        <path d={kick.wall(-118, 62)} fill={CORAL} />
-        <path d={kick.wall(-88, -66)} fill={ROSE} />
-        {kickLugs.map((a) => <><path d={`M${kick.p(a, 0.05)}L${kick.p(a, 0.98)}`} stroke={LINE} stroke-width="3" /><path d={`M${kick.p(a, 0.34)}L${kick.p(a, 0.68)}`} stroke={LINE} stroke-width="11" stroke-linecap="round" /></>)}
-        <path d={`M${kick.p(-118, 1)}A150 160 0 0 1 ${kick.p(62, 1)}`} fill="none" stroke={LINE} stroke-width="9" />
-        <ellipse cx="400" cy="498" rx="150" ry="160" fill={LINE} /><ellipse cx="400" cy="498" rx="143" ry="153" fill={SKY} stroke={CORAL} stroke-width="12" />
-        <ellipse cx="400" cy="498" rx="136" ry="146" fill="none" stroke={LINE} stroke-width="3" />
-        {claws.map((a) => { const [x, y] = kick.at(a); return <rect x={n(x - 6)} y={n(y - 13)} width="12" height="26" rx="3" fill={LINE} transform={`rotate(${a + 90} ${n(x)} ${n(y)})`} />; })}
+        <path d={kick.wall(-118, 62)} fill={RED} />
+        <path d={kick.wall(-88, -66)} fill={BONE} opacity=".22" />
+        {kickLugs.map((a) => <><path d={`M${kick.p(a, 0.05)}L${kick.p(a, 0.98)}`} stroke={RAISED} stroke-width="3" /><path d={`M${kick.p(a, 0.34)}L${kick.p(a, 0.68)}`} stroke={RAISED} stroke-width="11" stroke-linecap="round" /></>)}
+        <path d={`M${kick.p(-118, 1)}A150 160 0 0 1 ${kick.p(62, 1)}`} fill="none" stroke={RAISED} stroke-width="9" />
+        <ellipse cx="400" cy="498" rx="150" ry="160" fill={RAISED} /><ellipse cx="400" cy="498" rx="143" ry="153" fill={BONE} stroke={RED} stroke-width="12" /><ellipse cx="400" cy="498" rx="149" ry="159" fill="none" stroke={RIM} stroke-width="2" />
+        <ellipse cx="400" cy="498" rx="136" ry="146" fill="none" stroke={RAISED} stroke-width="3" />
+        {claws.map((a) => { const [x, y] = kick.at(a); return <rect x={n(x - 6)} y={n(y - 13)} width="12" height="26" rx="3" fill={RAISED} transform={`rotate(${a + 90} ${n(x)} ${n(y)})`} />; })}
         <ellipse class="ripple" cx="400" cy="498" rx="130" ry="140" />
-        {/* White on sky is too faint alone; the blue outline carries the contrast. */}
-        <g class="kit__name" transform="translate(400 498) skewY(-3)" stroke={BLUE} stroke-width="12" stroke-linejoin="round" paint-order="stroke" fill={WHITE} text-anchor="middle" font-size="82">
-          <text><tspan x="0" y="-8">HARDIK</tspan><tspan font-size="0">{' '}</tspan><tspan x="0" y="80">BHATIA</tspan></text>
-          <path d="M-80 -101H80M-80 103H80" stroke={LINE} stroke-width="4" />
+        <g class="kit__name" transform="translate(400 498) skewY(-3)" fill={BLACK} text-anchor="middle" font-size="52">
+          <text><tspan x="0" y="-12">HARDIK</tspan><tspan font-size="0">{' '}</tspan><tspan x="0" y="54">BHATIA</tspan></text>
+          <path d="M-84 -88H84M-84 82H84" stroke={RED} stroke-width="5" />
         </g>
       </g>
       <ellipse class="pad" cx="400" cy="498" rx="152" ry="162" />
@@ -101,28 +100,33 @@ const cymbals = [
     </g>
 
     <g class="pc pc--cymbal" data-piece="hat" data-key="j" data-name="Hi-hat">
-      <path d="M724 214V252" stroke={LINE} stroke-width="6" stroke-linecap="round" />
-      <ellipse cx="712" cy="276" rx="84" ry="17" fill={LINE} /><ellipse cx="712" cy="271" rx="84" ry="17" fill={CYMBAL} />
+      <path d="M724 214V252" stroke={RAISED} stroke-width="6" stroke-linecap="round" />
+      <ellipse cx="712" cy="276" rx="84" ry="17" fill={RAISED} /><ellipse cx="712" cy="271" rx="84" ry="17" fill={GREY} />
       <g class="swing">
-        <ellipse cx="712" cy="262" rx="84" ry="17" fill={LINE} /><ellipse cx="712" cy="258" rx="84" ry="17" fill={CYMBAL} />
-        {[0.84, 0.66, 0.48].map((k) => <ellipse cx="712" cy="258" rx={n(84 * k)} ry={n(17 * k)} fill="none" stroke={LINE} stroke-width="1.5" />)}
-        <path d="M712 258L648 248A84 17 0 0 1 686 242Z" fill={SKY} opacity=".45" />
-        <ellipse class="shimmer" cx="712" cy="258" rx="84" ry="17" fill={WHITE} opacity="0" />
-        <ellipse cx="718" cy="252" rx="21" ry="9" fill={CYMBAL} stroke={LINE} stroke-width="2" /><rect x="718" y="228" width="12" height="18" rx="3" fill={LINE} />
+        <ellipse cx="712" cy="262" rx="84" ry="17" fill={RAISED} /><ellipse cx="712" cy="258" rx="84" ry="17" fill={GREY} />
+        {[0.84, 0.66, 0.48].map((k) => <ellipse cx="712" cy="258" rx={n(84 * k)} ry={n(17 * k)} fill="none" stroke={RAISED} stroke-width="1.5" />)}
+        <path d="M712 258L648 248A84 17 0 0 1 686 242Z" fill={BONE} opacity=".45" />
+        <ellipse class="shimmer" cx="712" cy="258" rx="84" ry="17" fill={BONE} opacity="0" />
+        <ellipse cx="718" cy="252" rx="21" ry="9" fill={GREY} stroke={RAISED} stroke-width="2" /><rect x="718" y="228" width="12" height="18" rx="3" fill={RAISED} />
       </g>
       <rect class="pad" x="628" y="200" width="168" height="136" rx="50" />
       <g class="key" aria-hidden="true"><rect x="749" y="284" width="34" height="34" rx="7" /><text x="766" y="309">J</text></g>
     </g>
 
+    <g class="cue" aria-hidden="true">
+      <circle class="cue__ring" cx="664" cy="420" r="70" fill="none" stroke={GREEN} stroke-width="4" />
+      <g class="cue__stick"><rect x="640" y="250" width="16" height="190" rx="8" fill={BONE} /><rect x="644" y="250" width="8" height="40" rx="4" fill={GREY} /></g>
+      <g class="cue__badge"><rect x="590" y="300" width="148" height="40" rx="6" fill={GREEN} /><text x="664" y="327" text-anchor="middle" fill={BLACK} font-size="20" font-weight="700">+1 COMMIT</text></g>
+    </g>
     <g class="pc" data-piece="snare" data-key="f" data-name="Snare">
       <g class="squash">
-        <path d={`M${snare.p(180)}A94 30 0 0 0 ${snare.p(0)}L${snare.p(0, 1)}A94 30 0 0 1 ${snare.p(180, 1)}Z`} fill={CORAL} />
-        <path d={snare.wall(98, 122)} fill={ROSE} />
-        {[154, 122, 90, 58, 26].map((a) => <path d={`M${snare.p(a, 0.3)}L${snare.p(a, 0.72)}`} stroke={LINE} stroke-width="9" stroke-linecap="round" />)}
-        {[154, 122, 90, 58, 26].map((a) => <path d={`M${snare.p(a, 0)}L${snare.p(a, 1)}`} stroke={LINE} stroke-width="2.5" />)}
-        <path d={`M${snare.p(180, 0.92)}A94 30 0 0 0 ${snare.p(0, 0.92)}`} fill="none" stroke={LINE} stroke-width="8" />
-        <ellipse cx="664" cy="424" rx="94" ry="30" fill={SKY} stroke={LINE} stroke-width="8" />
-        <ellipse cx="664" cy="424" rx="82" ry="24" fill="none" stroke={LINE} stroke-width="1.5" opacity=".5" />
+        <path d={`M${snare.p(180)}A94 30 0 0 0 ${snare.p(0)}L${snare.p(0, 1)}A94 30 0 0 1 ${snare.p(180, 1)}Z`} fill={RED} />
+        <path d={snare.wall(98, 122)} fill={BONE} opacity=".22" />
+        {[154, 122, 90, 58, 26].map((a) => <path d={`M${snare.p(a, 0.3)}L${snare.p(a, 0.72)}`} stroke={RAISED} stroke-width="9" stroke-linecap="round" />)}
+        {[154, 122, 90, 58, 26].map((a) => <path d={`M${snare.p(a, 0)}L${snare.p(a, 1)}`} stroke={RAISED} stroke-width="2.5" />)}
+        <path d={`M${snare.p(180, 0.92)}A94 30 0 0 0 ${snare.p(0, 0.92)}`} fill="none" stroke={RAISED} stroke-width="8" />
+        <ellipse cx="664" cy="424" rx="94" ry="30" fill={BONE} stroke={RIM} stroke-width="8" />
+        <ellipse cx="664" cy="424" rx="82" ry="24" fill="none" stroke={RAISED} stroke-width="1.5" opacity=".5" />
         <ellipse class="ripple" cx="664" cy="424" rx="82" ry="24" />
       </g>
       <rect class="pad" x="566" y="384" width="196" height="138" rx="40" />
@@ -132,13 +136,13 @@ const cymbals = [
     <g class="pc pc--guitar" data-piece="guitar" data-key="g" data-name="Guitar">
       <g transform="translate(128 566) rotate(12)">
         <g class="wobble">
-          <path d="M-9 -70L-7 -262H7L9 -70Z" fill={NAVY} /><path d="M-9 -258L-15 -316Q-4 -330 12 -322L9 -258Z" fill={NAVY} />
-          <path d="M-8 -230H8M-8 -204H8M-8 -180H8M-8 -158H8M-8 -138H8M-8 -120H8M-8 -103H8M-8 -88H8" stroke={LINE} stroke-width="2" />
-          <path d="M-14 -66Q-40 -92 -56 -66Q-60 -44 -48 -20Q-44 -6 -58 18Q-74 58 -44 86Q0 108 46 86Q74 58 58 18Q46 -4 50 -18Q62 -40 46 -58Q28 -70 14 -54L10 -44H-10Z" fill={LINE} transform="translate(5 5)" />
-          <path d="M-14 -66Q-40 -92 -56 -66Q-60 -44 -48 -20Q-44 -6 -58 18Q-74 58 -44 86Q0 108 46 86Q74 58 58 18Q46 -4 50 -18Q62 -40 46 -58Q28 -70 14 -54L10 -44H-10Z" fill={CORAL} />
-          <path d="M12 -40Q40 -50 42 -32Q34 -8 46 18Q54 46 34 64Q16 54 14 20Z" fill={NAVY} />
-          <path d="M-18 -26H18V-14H-18ZM-18 14H18V26H-18Z" fill={SKY} stroke={NAVY} stroke-width="2" /><rect x="-22" y="48" width="44" height="12" rx="3" fill={NAVY} />
-          <path class="strings" d="M-5 -300L-5 54M0 -304V54M5 -308L5 54" stroke={SKY} stroke-width="1.4" /><circle cx="38" cy="52" r="5" fill={SKY} /><circle cx="28" cy="70" r="5" fill={SKY} />
+          <path d="M-9 -70L-7 -262H7L9 -70Z" fill={BLACK} /><path d="M-9 -258L-15 -316Q-4 -330 12 -322L9 -258Z" fill={BLACK} />
+          <path d="M-8 -230H8M-8 -204H8M-8 -180H8M-8 -158H8M-8 -138H8M-8 -120H8M-8 -103H8M-8 -88H8" stroke={RAISED} stroke-width="2" />
+          <path d="M-14 -66Q-40 -92 -56 -66Q-60 -44 -48 -20Q-44 -6 -58 18Q-74 58 -44 86Q0 108 46 86Q74 58 58 18Q46 -4 50 -18Q62 -40 46 -58Q28 -70 14 -54L10 -44H-10Z" fill={RAISED} transform="translate(5 5)" />
+          <path d="M-14 -66Q-40 -92 -56 -66Q-60 -44 -48 -20Q-44 -6 -58 18Q-74 58 -44 86Q0 108 46 86Q74 58 58 18Q46 -4 50 -18Q62 -40 46 -58Q28 -70 14 -54L10 -44H-10Z" fill={BONE} />
+          <path d="M12 -40Q40 -50 42 -32Q34 -8 46 18Q54 46 34 64Q16 54 14 20Z" fill={BLACK} />
+          <path d="M-18 -26H18V-14H-18ZM-18 14H18V26H-18Z" fill={GREY} stroke={BLACK} stroke-width="2" /><rect x="-22" y="48" width="44" height="12" rx="3" fill={BLACK} />
+          <path class="strings" d="M-5 -300L-5 54M0 -304V54M5 -308L5 54" stroke={PINK} stroke-width="1.6" /><circle cx="38" cy="52" r="5" fill={BLACK} /><circle cx="28" cy="70" r="5" fill={BLACK} />
         </g>
       </g>
       <path class="pad" d="M72 470H196L232 250H172L150 470M72 470Q40 640 70 662H180Q210 640 196 470Z" />
@@ -150,7 +154,7 @@ const cymbals = [
 
 <p class="kit__role">Full-Stack & AI Developer · Mumbai</p>
 <div class="kit__bar" data-kit-bar>
-  <p class="only-touch">Tap the drums</p>
+  <p class="kit__hint">Tap or click the drums</p>
   <button class="link only-mouse" type="button" aria-pressed="true" data-keys>Drum keys on</button>
   <p class="kit__note" role="status" data-note></p>
 </div>
@@ -163,6 +167,12 @@ const cymbals = [
   const note = document.querySelector<HTMLElement>('[data-note]')!;
   const tune = kit.querySelector<HTMLElement>('[data-tune]')!;
   const pieces = new Map<string, SVGGElement>();
+  const hero = document.querySelector<HTMLElement>('[data-hero]');
+  const stamp = document.querySelector<HTMLElement>('[data-stamp]');
+  // The stick cue stops for good at the first touch, click or key, and rests while off screen.
+  const quiet = () => kit.classList.add('cue-done');
+  addEventListener('pointerdown', quiet, { once: true });
+  addEventListener('keydown', quiet, { once: true });
   const byKey = new Map<string, Piece>();
 
   // Upgrade the illustration: one focusable group ("the kit") holding one button per piece.
@@ -208,7 +218,7 @@ const cymbals = [
 
   // Keys: whenever the kit is on screen (and the visitor hasn't turned them off).
   let inView = false;
-  new IntersectionObserver(([e]) => { inView = e!.isIntersecting; if (!inView) armed = false; }, { threshold: 0.3 }).observe(kit);
+  new IntersectionObserver(([e]) => { inView = e!.isIntersecting; kit.classList.toggle('is-away', !inView); if (!inView) armed = false; }, { threshold: 0.3 }).observe(kit);
   const keysButton = document.querySelector<HTMLButtonElement>('[data-keys]')!;
   let keys = recall('drum-keys') !== 'off';
   const paintKeys = () => {
@@ -245,6 +255,10 @@ const cymbals = [
     g.classList.add('is-hit');
     setTimeout(() => g.classList.remove('is-hit'), 140);
     if (calm) return;
+    if (piece === 'kick') {
+      hero?.animate([{ transform: 'none' }, { transform: 'translate(2px, -1px)' }, { transform: 'translate(-2px, 1px)' }, { transform: 'none' }], { duration: 180 });
+      stamp?.animate([{ scale: 1 }, { scale: 1.08 }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.19,1,.22,1)' });
+    }
     const part = (s: string) => g.querySelector(s);
     part('.squash')?.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.015 * vel}, ${1 - 0.04 * vel})`, offset: 0.2 }, { transform: 'scale(1)' }], { duration: 260, easing: spring });
     part('.ripple')?.animate([{ transform: 'scale(.15)', opacity: 0.7 * vel }, { transform: 'scale(1)', opacity: 0 }], { duration: 420, easing: 'ease-out' });

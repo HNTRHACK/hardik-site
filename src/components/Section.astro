@@ -12,7 +12,7 @@ const digits = pad(i + 1).split('').map((d) => Array.from({ length: Number(d) + 
   <header class="section__head">
     <p class="section__count mono reveal">
       <span class="sr-only">Section {i + 1} of {sections.length}</span>
-      <span aria-hidden="true">{digits.map((strip) => <span class="odo"><span>{strip.map((n) => <span>{n}</span>)}</span></span>)} / {pad(sections.length)}</span>
+      <span aria-hidden="true">[ {digits.map((strip) => <span class="odo"><span>{strip.map((n) => <span>{n}</span>)}</span></span>)} / {pad(sections.length)} ]</span>
     </p>
     <h2 class="section__title reveal" id={`${id}-title`}>{sections[i]!.label}</h2>
     <p class="section__sub reveal">{sections[i]!.sub}</p>

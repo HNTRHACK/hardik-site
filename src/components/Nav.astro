@@ -7,7 +7,7 @@ const mark = (id: string) => (current === id ? 'true' : undefined);
 ---
 <header class="nav" data-nav>
   <div class="wrap nav__inner">
-    <a class="nav__name" href={home ? '#top' : '/'}>{site.name}</a>
+    <a class="nav__name" href={home ? '#top' : '/'}>Hardik<span class="sr-only"> Bhatia</span></a>
     <nav class="nav__links" aria-label="Sections">
       <ul>
         {sections.map((s) => <li><a class="nav__link" href={href(s.id)} data-section={s.id} aria-current={mark(s.id)}>{s.nav}</a></li>)}
@@ -19,13 +19,14 @@ const mark = (id: string) => (current === id ? 'true' : undefined);
         <li><a class="nav__link" href={site.github} rel="me">GitHub</a></li>
         <li><a class="nav__link" href={site.linkedin} rel="me">LinkedIn</a></li>
       </ul>
+      <a class="pill pill--fill nav__hi" href={href('hi')}>Say hi</a>
       <button class="pill nav__toggle" type="button" aria-haspopup="dialog" data-menu-open>Menu</button>
     </div>
   </div>
 </header>
 
 <dialog class="menu" aria-label="Menu" data-menu>
-  <div class="menu__top"><span class="nav__name">{site.name}</span><button class="pill" type="button" data-menu-close>Close</button></div>
+  <div class="menu__top"><span class="nav__name">Hardik</span><button class="pill" type="button" data-menu-close>Close</button></div>
   <nav aria-label="Sections and profiles">
     <ul class="menu__list">
       {sections.map((s, i) => (

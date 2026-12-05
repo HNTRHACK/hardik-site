@@ -1,20 +1,41 @@
 ---
+import { readFile } from 'node:fs/promises';
+import satori from 'satori';
 import Kit from './Kit.astro';
-import { hero, whatIDo } from '../data/site';
+import { about, hero, whatIDo } from '../data/site';
 import { github } from '../data/github';
 import { ago } from '../scripts/ago';
 
 const { latest } = github;
-const [before, after] = hero.intro.split('full-stack');
 const message = latest && (latest.message.length > 64 ? `${latest.message.slice(0, 63).trimEnd()}…` : latest.message);
+// Letters rise one by one, so each is its own box; words keep them from breaking apart.
+const words = hero.intro.split(' ').map((w) => [...w]);
+
+// The stamp's spray-paint lettering, drawn as outlines at build time: the font itself is 120 KB
+// for one word, the outlines a few.
+const stamp = await satori(
+  { type: 'div', props: { style: { display: 'flex', width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', fontFamily: 'Spray', fontSize: 64, color: '#0A0A0B' }, children: 'SHIPS.' } },
+  { width: 250, height: 76, fonts: [{ name: 'Spray', data: await readFile('node_modules/@fontsource/rubik-spray-paint/files/rubik-spray-paint-latin-400-normal.woff'), weight: 400, style: 'normal' }] },
+);
+
+// The marquees: skills already listed in About, and what I do.
+const stack = ['TypeScript', 'Python', 'PyTorch', 'Solidity', 'Next.js', 'Node.js', 'FastAPI', 'PostgreSQL', 'three.js'];
+console.assert(stack.every((s) => about.skills.some((g) => g.items.includes(s))), 'marquee lists a skill About does not');
+const doing = [...whatIDo.map((d) => d.title), 'Drums', 'Guitar', 'Mumbai'];
 ---
-<section class="wrap hero" id="top" aria-labelledby="hero-title">
+<section class="wrap hero" id="top" aria-labelledby="hero-title" data-hero>
   <div class="hero__text">
-    <h1 class="hero__title" id="hero-title">{before}<span class="nowrap">full-stack</span>{after}</h1>
+    <h1 class="hero__title" id="hero-title">
+      <span class="sr-only">{hero.intro}</span>
+      <span aria-hidden="true" data-letters>
+        {words.map((w, i) => <><span class="w">{w.map((c) => <span class="ch">{c}</span>)}</span>{i < words.length - 1 && ' '}</>)}
+        {' '}<span class="stamp" data-stamp set:html={stamp} />
+      </span>
+    </h1>
     <p class="hero__open"><a href="#hi">Open to internships</a></p>
     {latest && (
       <p class="hero__now mono">
-        Currently building: {message} · <a href={latest.url}>{latest.repo}</a> · <time datetime={latest.at} data-ago>{ago(latest.at)}</time>
+        Currently building: <span data-live="message">{message} · </span><a href={latest.url} data-live="link">{latest.repo}</a> · <time class="live" datetime={latest.at} data-ago data-live="ago">{ago(latest.at)}</time>
       </p>
     )}
   </div>
@@ -31,9 +52,29 @@ const message = latest && (latest.message.length > 64 ? `${latest.message.slice(
     ))}
   </ul>
 </section>
+<div class="marquees" aria-hidden="true">
+  {[stack, doing].map((list, i) => (
+    <div class:list={['marquee', i ? 'marquee--line' : 'marquee--red']} data-marquee>
+      <p class="marquee__track">
+        {[0, 1].map((copy) => <span class:list={['marquee__run', { marquee__dup: copy }]}>{list.map((s) => <><span>{s}</span><span class="marquee__sep">✶</span></>)}</span>)}
+      </p>
+    </div>
+  ))}
+</div>
 
 <script>
   import { ago } from '../scripts/ago';
+  import { calm } from '../scripts/transport';
+
   const time = document.querySelector<HTMLTimeElement>('[data-ago]');
   if (time) time.textContent = ago(time.dateTime);
+
+  // Letters rise 30 ms apart, then the stamp slams in and the hero shakes.
+  const heroEl = document.querySelector<HTMLElement>('[data-hero]')!;
+  const letters = [...heroEl.querySelectorAll<HTMLElement>('.ch')];
+  if (!calm) {
+    letters.forEach((l, i) => l.style.setProperty('--n', String(i)));
+    heroEl.style.setProperty('--slam', `${letters.length * 30 + 450}ms`);
+    heroEl.classList.add('go');
+  }
 </script>
