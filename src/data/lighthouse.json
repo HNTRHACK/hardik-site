@@ -1,11 +1,11 @@
 {
- "at": "2026-12-02",
+ "at": "2026-12-05",
  "source": "Local run",
  "runs": [
   {
    "page": "/",
    "device": "mobile",
-   "performance": 98,
+   "performance": 100,
    "accessibility": 100,
    "bestPractices": 100,
    "seo": 100

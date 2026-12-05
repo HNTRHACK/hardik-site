@@ -32,6 +32,10 @@ const sounds = (page: Page) => page.evaluate(() => (window as unknown as { sound
 const buzz = (page: Page) => page.evaluate(() => (window as unknown as { buzz: number }).buzz);
 /** Laptops: scroll to where the setlist pins, with the first cards showing. */
 const toCards = (page: Page) => page.evaluate(() => scrollTo({ top: document.querySelector('[data-rail]')!.getBoundingClientRect().top + scrollY - 60, behavior: 'instant' }));
+// The page asks GitHub for a newer push. Tests answer for GitHub, so they never spend the real
+// rate limit (60 an hour) and always see the build's data unless a test says otherwise.
+test.beforeEach(async ({ page }) => { await page.route('https://api.github.com/**', (r) => r.fulfill({ json: [] })); });
+
 const strike = (page: Page, piece: string, touch: boolean) => (touch ? pad(page, piece).tap() : pad(page, piece).click());
 
 test('0. nothing makes sound until asked, and every piece plays', async ({ page, hasTouch }) => {
@@ -314,30 +318,33 @@ test('13. the year plays once across the grid', async ({ page }) => {
   await expect(play).toHaveText('Play my year');
 });
 
-test('17. one loud voice, and coral only where it belongs', async ({ page }) => {
+test('17. red, green, amber and pink each keep to their job', async ({ page }) => {
   for (const path of ['/', '/work/omen/', '/work/orion/', '/404.html']) {
     await page.goto(path);
     const stray = await page.evaluate(() => {
-      const CORAL = 'rgb(255, 102, 99)', NAVY = 'rgb(5, 32, 47)';
+      const RED = 'rgb(255, 42, 31)', GREEN = 'rgb(57, 255, 20)', BLACK = 'rgb(10, 10, 11)', BONE = 'rgb(236, 232, 225)', PINK = 'rgb(245, 184, 212)', AMBER = 'rgb(255, 184, 0)';
       const bad: string[] = [];
+      let amber = 0;
       for (const e of document.querySelectorAll('body *')) {
         const s = getComputedStyle(e);
         const name = `${e.tagName}.${e.getAttribute('class')}`;
-        if (s.fontFamily.startsWith('Anton') && !e.closest('.kit__name, .section__title')) bad.push(`display font ${name}`);
-        if (e.closest('.kit__svg, .steps, .heat__grid, .legend')) continue;
         const text = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
-        if (text && s.color === CORAL && parseFloat(s.fontSize) < 24) bad.push(`small coral text ${name}`);
-        if (s.backgroundColor === CORAL) {
-          if (!e.closest('.transport__play, .pill--play, .led, .rail__bar')) bad.push(`coral fill ${name}`);
-          if (s.color !== NAVY && e.textContent!.trim()) bad.push(`text on coral isn't navy ${name}`);
-        }
+        if (e.closest('.kit__svg, .steps, .heat__grid, .legend')) continue;
+        // Text on red is black.
+        if (s.backgroundColor === RED && text && s.color !== BLACK) bad.push(`text on red isn't black ${name}`);
+        // Green means live: the ticker, the live counter and dot, the last-commit time, the player's LED.
+        if (text && s.color === GREEN && !e.closest('.ticker, .num--live, .live, [data-live]')) bad.push(`green text ${name}`);
+        if (s.color === GREEN && s.backgroundColor === BONE) bad.push(`green on bone ${name}`);
+        if ((s.color === PINK || s.backgroundColor === PINK) && !e.closest('.mode')) bad.push(`pink outside the guitar ${name}`);
+        if (text && s.color === AMBER) amber++;
       }
+      if (amber > 6) bad.push(`amber used ${amber} times`);
       return bad;
     });
     expect(stray, path).toEqual([]);
   }
   await page.goto('/');
-  await expect(page.locator('h1')).toHaveText('Builds AI systems and full-stack products in Mumbai.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Builds AI systems and full-stack products in Mumbai.');
   await expect(page.locator('.about__track')).toContainText('Favourite drum track: Waiting for the End — Linkin Park');
   const track = page.getByRole('link', { name: /Waiting for the End/ });
   await expect(track).toHaveAttribute('target', '_blank');
@@ -535,12 +542,108 @@ test('23. a mistake in riff.ts is reported with its line and column', () => {
   expect(broken('', '', { tuning: 'D A D G B E' })()[1]).toEqual([expect.stringMatching(/^g38\./)]);
 });
 
-test('24. flat colour only, and no old palette anywhere', () => {
+test('24. no old colours or fonts anywhere', () => {
   const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : `${dir}/${e.name}`));
-  const old = /#(0b0a0c|16141a|2a2730|f1ece2|a39c92|121014|5e574f|d9a441|8a5d12|33c2b0|f0565b|1e1b22|4a3a1a|7c5e22|b0832f)\b/i;
-  const effects = /(linear|radial|conic)-gradient|box-shadow|text-shadow|drop-shadow|backdrop-filter|filter:\s*blur|<(linear|radial)Gradient/i;
+  const old = /#(0b3954|0f4466|1e5578|bfd7ea|8fb0c8|ff6663|05202f|12486a|2e6a8e|ffa3a1|0b0a0c|16141a|2a2730|f1ece2|a39c92|121014|5e574f|d9a441|8a5d12|33c2b0|f0565b)\b|\b(Geist|Anton)\b/i;
   const bad = [...files('src'), ...files('public'), ...files('scripts'), ...files('dist')]
     .filter((f) => /\.(css|astro|ts|js|mjs|html|svg|webmanifest)$/.test(f))
-    .filter((f) => { const t = readFileSync(f, 'utf8'); return old.test(t) || effects.test(t); });
+    .filter((f) => old.test(readFileSync(f, 'utf8')));
   expect(bad).toEqual([]);
+  // The spray-paint face is used once, as outlines drawn at build time; no page loads it.
+  expect(files('dist').filter((f) => /rubik|spray/i.test(f))).toEqual([]);
+});
+
+test('25b. every colour pair used for text passes WCAG AA', () => {
+  const css = readFileSync('src/styles/global.css', 'utf8');
+  const hex = (name: string) => css.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))![1]!;
+  const lum = (h: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const ratio = (a: string, b: string) => { const [x, y] = [lum(hex(a)), lum(hex(b))].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+  // [text, background], as the stylesheet uses them.
+  const pairs = [
+    ['bone', 'black'], ['bone', 'char'], ['bone', 'ink'], ['bone', 'raised'],
+    ['grey', 'black'], ['grey', 'char'], ['grey', 'ink'], ['grey', 'raised'],
+    ['red', 'black'], ['red', 'char'], ['black', 'red'],
+    ['green', 'black'], ['green', 'char'], ['black', 'green'],
+    ['amber', 'black'], ['amber', 'char'], ['black', 'bone'], ['black', 'pink'],
+  ];
+  const low = pairs.map(([a, b]) => [`${a} on ${b}`, +ratio(a!, b!).toFixed(2)] as const).filter(([, v]) => v < 4.5);
+  expect(low).toEqual([]);
+});
+
+// ---------- Live GitHub data ----------
+test('26. GitHub unreachable: the build data stays and nothing breaks', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('https://api.github.com/**', (r) => r.abort());
+  await page.goto('/');
+  await page.waitForTimeout(800);
+  await expect(page.locator('[data-ticker] [data-live="repo"]').first()).toHaveText(/^HNTRHACK\//);
+  await expect(page.locator('[data-updated]')).toHaveText(/^(Updated|Data from) \d+ \w+ 20\d\d$/);
+  expect(errors).toEqual([]);
+  // A rate limit is the same as no answer.
+  await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 403, json: { message: 'rate limit' } }));
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await page.waitForTimeout(800);
+  await expect(page.locator('[data-updated]')).toHaveText(/^(Updated|Data from) \d+ \w+ 20\d\d$/);
+  expect(errors).toEqual([]);
+});
+
+test('27. a newer push shows up in the ticker and the hero', async ({ page }) => {
+  const at = new Date(Date.now() - 2 * 3600_000).toISOString();
+  await page.route('https://api.github.com/**', (r) => r.fulfill({ json: [{ type: 'PushEvent', created_at: at, repo: { name: 'HNTRHACK/brand-new' }, payload: { commits: [{ message: 'Ship the thing\n\nlong body' }] } }] }));
+  await page.goto('/');
+  await expect(page.locator('[data-ticker] [data-live="repo"]').first()).toHaveText('HNTRHACK/brand-new');
+  await expect(page.locator('[data-ticker] [data-live="ago"]').first()).toHaveText('2 hours ago');
+  await expect(page.locator('[data-live="link"]')).toHaveAttribute('href', 'https://github.com/HNTRHACK/brand-new');
+  await expect(page.locator('[data-live="message"]')).toHaveText('Ship the thing · ');
+  await expect(page.locator('[data-updated]')).toHaveText(/^Updated \d\d:\d\d$/);
+  // Cached for the session: a reload asks GitHub nothing new.
+  let asked = 0;
+  await page.route('https://api.github.com/**', (r) => { asked++; return r.fulfill({ json: [] }); });
+  await page.reload();
+  await expect(page.locator('[data-ticker] [data-live="repo"]').first()).toHaveText('HNTRHACK/brand-new');
+  expect(asked).toBe(0);
+});
+
+// ---------- Motion ----------
+test('28. reduced motion turns off every effect, and nothing hides content', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.waitForTimeout(500);
+  const state = await page.evaluate(() => ({
+    animations: document.getAnimations().length,
+    loader: !!document.querySelector('[data-loader]:not([hidden])'),
+    lettersGo: document.querySelector('[data-hero]')!.classList.contains('go'),
+    hidden: [...document.querySelectorAll('.ch')].filter((c) => getComputedStyle(c).transform !== 'none').length,
+    marquee: getComputedStyle(document.querySelector('.marquee__track')!).flexWrap,
+    dup: getComputedStyle(document.querySelector('.marquee__dup')!).display,
+    cue: getComputedStyle(document.querySelector('.cue')!).display,
+    hint: getComputedStyle(document.querySelector('.kit__hint')!).display,
+  }));
+  expect(state).toEqual({ animations: 0, loader: false, lettersGo: false, hidden: 0, marquee: 'wrap', dup: 'none', cue: 'none', hint: 'block' });
+});
+
+test('29. "Pause motion" stops everything that loops, and is remembered', async ({ page }) => {
+  await page.goto('/');
+  const looping = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && (a.effect as KeyframeEffect).getComputedTiming().iterations === Infinity).length);
+  await expect.poll(looping).toBeGreaterThan(0);
+  const pause = page.getByRole('button', { name: 'Pause motion' });
+  await pause.click();
+  await expect(page.getByRole('button', { name: 'Play motion' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await looping()).toBe(0);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play motion' })).toBeVisible();
+  expect(await looping()).toBe(0);
+});
+
+test('30. the loader shows once a session and never blocks', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('[data-loader]')).toBeAttached();
+  await page.getByRole('link', { name: 'Open to internships' }).click();
+  await page.goto('/work/omen/');
+  await expect(page.locator('[data-loader]')).not.toBeAttached();
 });
