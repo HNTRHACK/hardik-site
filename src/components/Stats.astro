@@ -32,7 +32,7 @@ const monthName = (ym: string) => `${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice
 const range = days.length ? `${date(days[0]!.date)} to ${date(days.at(-1)!.date)}` : '';
 
 const nums = [
-  cal && { v: String(cal.total), k: 'GitHub contributions in the last year' },
+  cal && { v: String(cal.total), k: 'GitHub contributions in the last year', live: true },
   github.repos && { v: String(github.repos.publicRepos), k: 'Public repositories' },
   { v: String(wins.length), k: 'Hackathons since 2024' },
   { v: `${projects.length} + ${alsoBuilt.length}`, k: 'Projects: case studies + also built' },
@@ -41,9 +41,10 @@ const nums = [
 <Section id="stats">
   <ul class="nums">
     {nums.map((n) => (
-      <li class="reveal">
-        <p class="num__v"><span aria-hidden="true" data-count>{n.v}</span><span class="sr-only">{n.v}</span></p>
+      <li class:list={['reveal', { 'num--live': n.live }]}>
+        <p class="num__v" data-live-count={n.live ? '' : undefined}><span aria-hidden="true" data-count>{n.v}</span><span class="sr-only">{n.v}</span></p>
         <p class="num__k">{n.k}</p>
+        {n.live && <p class="num__at mono" data-updated>{freshness(cal!)}</p>}
       </li>
     ))}
   </ul>
@@ -63,7 +64,7 @@ const nums = [
           {weeks.map((w) => (
             <div class="wk">
               {w.map((d) => (
-                <i class={d.level ? `l${d.level}` : undefined} role="img" aria-label={`${plural(d.count, 'contribution')} on ${date(d.date)}`} data-v={d.count ? (d.count / max).toFixed(2) : undefined} tabindex={d === days.at(-1) ? 0 : -1}></i>
+                <i class:list={[d.level && `l${d.level}`, { today: d === days.at(-1) }]} role="img" aria-label={`${plural(d.count, 'contribution')} on ${date(d.date)}`} data-v={d.count ? (d.count / max).toFixed(2) : undefined} tabindex={d === days.at(-1) ? 0 : -1}></i>
               ))}
             </div>
           ))}

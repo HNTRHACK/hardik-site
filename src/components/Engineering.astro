@@ -37,7 +37,7 @@ const runs = lighthouse.runs as { page: string; device: string; performance: num
     <div class="reveal">
       <h3 class="label">Languages</h3>
       <svg class="langs" viewBox="0 0 1000 8" preserveAspectRatio="none" aria-hidden="true">
-        {langs.map((l) => <rect x={l.x} width={l.w} height="8" fill="#8FB0C8" />)}
+        {langs.map((l) => <rect x={l.x} width={l.w} height="8" fill="#9CA3AF" />)}
       </svg>
       <ol class="langs__list">
         {langs.map((l) => <li><span class="mono muted" aria-hidden="true">{l.i}</span> {l.name} <span class="mono muted">{pct(l.pct)}</span></li>)}

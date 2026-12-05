@@ -37,7 +37,7 @@ const rows = projects.map((p) => {
   <div class="rail" data-rail>
     <div class="rail__pin">
       <ol class="setlist">
-        {rows.map(({ p, levels, label, detail, announce }, i) => {
+        {rows.map(({ p, real, levels, label, detail, announce }, i) => {
           const video = videos[`../assets/work/${p.slug}/preview.mp4`];
           const shots = video ? [] : p.gallery.filter((g) => g.src !== p.cover?.src).slice(0, 3);
           return (
@@ -67,7 +67,7 @@ const rows = projects.map((p) => {
                   {levels.map((l) => <i class={`s${l}`}></i>)}
                 </button>
                 <p class="track__label mono">
-                  <span>{label}</span>
+                  <span class:list={{ sample: !real }}>{label}</span>
                   {detail && <span>{detail}</span>}
                 </p>
                 <div class="track__go">
