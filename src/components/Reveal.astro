@@ -1,5 +1,5 @@
 <script>
-  // Site-wide motion, on the beat. Everything here is skipped with reduced motion.
+  // Site-wide motion. Everything here is skipped with reduced motion.
   import { calm, SIXTEENTH } from '../scripts/transport';
 
   if (!calm) {
@@ -89,6 +89,46 @@
         });
         b.addEventListener('pointerleave', () => { b.style.translate = ''; });
       }
+    }
+
+    // ---------- Loader: a red bar, first visit of the session only; any key or tap skips it ----------
+    const loader = document.querySelector<HTMLElement>('[data-loader]');
+    const seen = (() => { try { const s = sessionStorage.getItem('seen'); sessionStorage.setItem('seen', '1'); return !!s; } catch { return true; } })();
+    if (loader && !seen) {
+      const done = () => loader.remove();
+      loader.hidden = false;
+      loader.addEventListener('animationend', (e) => { if (e.animationName === 'loader-out') done(); });
+      addEventListener('keydown', done, { once: true });
+      addEventListener('pointerdown', done, { once: true });
+    } else loader?.remove();
+
+    // ---------- Things that loop rest while off screen ----------
+    const away = new IntersectionObserver((entries) => {
+      for (const e of entries) e.target.classList.toggle('is-off', !e.isIntersecting);
+    });
+    document.querySelectorAll('[data-marquee], [data-ticker], .ticker--copy').forEach((el) => away.observe(el));
+
+    // ---------- Glitch: only the section title most in view, never two at once ----------
+    const titles = [...document.querySelectorAll<HTMLElement>('.section__title')];
+    const seenRatio = new Map<Element, number>();
+    const pick = () => {
+      let best: HTMLElement | undefined, max = 0.5;
+      for (const t of titles) if ((seenRatio.get(t) ?? 0) > max) { max = seenRatio.get(t)!; best = t; }
+      for (const t of titles) t.classList.toggle('is-glitch', t === best && !document.documentElement.classList.contains('still'));
+    };
+    const glitch = new IntersectionObserver((entries) => {
+      for (const e of entries) seenRatio.set(e.target, e.intersectionRatio);
+      pick();
+    }, { threshold: [0, 0.5, 1] });
+    titles.forEach((t) => glitch.observe(t));
+    addEventListener('still', pick);
+
+    // ---------- The live counter flashes when it comes into view or GitHub has something newer ----------
+    const live = document.querySelector<HTMLElement>('[data-live-count]');
+    if (live) {
+      const flash = () => { live.classList.remove('flash'); void live.offsetWidth; live.classList.add('flash'); };
+      new IntersectionObserver(([e]) => { if (e!.isIntersecting) flash(); }, { threshold: 0.6 }).observe(live);
+      addEventListener('fresher', flash);
     }
   }
 </script>

@@ -1,0 +1,83 @@
+---
+// The live strip: last public push and the year's contributions, looping. Built from github.json;
+// in the browser a small fetch of GitHub's public events swaps in a newer push if there is one.
+// The words are decoration (the hero and Stats say the same), so screen readers skip them.
+import { github } from '../data/github';
+import { ago } from '../scripts/ago';
+
+const { copy = false } = Astro.props as { copy?: boolean };
+const { latest, calendar } = github;
+const user = github.user;
+const show = !!(latest || calendar);
+---
+{show && (
+  <div class:list={['ticker', 'mono', { 'ticker--copy': copy }]} data-ticker={copy ? undefined : ''} data-since={latest?.at}>
+    <div class="ticker__window" aria-hidden="true">
+      <p class="ticker__track">
+        {[0, 1].map(() => (
+          <span class="ticker__run"><span class="live-dot"></span> Live
+            {latest && <> — Last push <time datetime={latest.at} data-live="ago">{ago(latest.at)}</time> — <span data-live="repo">{user}/{latest.repo}</span></>}
+            {calendar && <> — {calendar.total.toLocaleString('en-IN')} contributions in the last year</>} —&nbsp;</span>
+        ))}
+      </p>
+    </div>
+    {!copy && <button class="ticker__still needs-js" type="button" aria-pressed="false" data-still>Pause motion</button>}
+  </div>
+)}
+
+<script>
+  import { ago } from '../scripts/ago';
+
+  // ---------- "Pause motion": stops everything that loops (WCAG 2.2.2), remembered ----------
+  const root = document.documentElement;
+  const still = document.querySelector<HTMLButtonElement>('[data-still]');
+  const saved = (() => { try { return localStorage.getItem('still') === '1'; } catch { return false; } })();
+  const setStill = (on: boolean) => {
+    root.classList.toggle('still', on);
+    still?.setAttribute('aria-pressed', String(on));
+    if (still) still.textContent = on ? 'Play motion' : 'Pause motion';
+    try { localStorage.setItem('still', on ? '1' : '0'); } catch { /* private mode */ }
+    dispatchEvent(new CustomEvent('still', { detail: on }));
+  };
+  if (saved) setStill(true);
+  still?.addEventListener('click', () => setStill(!root.classList.contains('still')));
+
+  // ---------- Fresher than the build? Ask GitHub, quietly ----------
+  const ticker = document.querySelector<HTMLElement>('[data-ticker]');
+  const since = Date.parse(ticker?.dataset.since ?? '');
+  const KEY = 'gh-push';
+  interface Push { at: string; repo: string; message: string | null }
+
+  async function newest(): Promise<Push | null> {
+    try {
+      const hit = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { t: number; push: Push | null } | null;
+      if (hit && Date.now() - hit.t < 600_000) return hit.push;
+    } catch { /* no storage: just ask */ }
+    const res = await fetch('https://api.github.com/users/HNTRHACK/events/public?per_page=30', { signal: AbortSignal.timeout(3000), headers: { Accept: 'application/vnd.github+json' } });
+    if (!res.ok) throw new Error(String(res.status));
+    const events = (await res.json()) as { type: string; created_at: string; repo: { name: string }; payload?: { commits?: { message: string }[] } }[];
+    const e = events.find((x) => x.type === 'PushEvent' && /^[\w.-]+\/[\w.-]+$/.test(x.repo?.name ?? ''));
+    const push = e ? { at: e.created_at, repo: e.repo.name, message: e.payload?.commits?.at(-1)?.message.split('\n')[0] ?? null } : null;
+    try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), push })); } catch { /* fine */ }
+    return push;
+  }
+
+  const stamp = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  if (ticker) {
+    newest()
+      .then((push) => {
+        for (const el of document.querySelectorAll('[data-updated]')) el.textContent = `Updated ${stamp.format(new Date())}`;
+        if (!push || !(Date.parse(push.at) > since)) return;
+        for (const el of document.querySelectorAll<HTMLTimeElement>('[data-live="ago"]')) { el.dateTime = push.at; el.textContent = ago(push.at); }
+        for (const el of document.querySelectorAll('[data-live="repo"]')) el.textContent = push.repo;
+        // The hero's "Currently building" line follows the newer push.
+        const link = document.querySelector<HTMLAnchorElement>('[data-live="link"]');
+        if (link) { link.href = `https://github.com/${push.repo}`; link.textContent = push.repo.split('/')[1]!; }
+        const msg = document.querySelector<HTMLElement>('[data-live="message"]');
+        if (msg) msg.textContent = push.message ? `${push.message.length > 64 ? `${push.message.slice(0, 63).trimEnd()}…` : push.message} · ` : '';
+        dispatchEvent(new CustomEvent('fresher'));
+      })
+      // Offline, blocked or rate-limited: the build's data stays, and nothing is said.
+      .catch(() => {});
+  }
+</script>

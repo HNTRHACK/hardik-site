@@ -1,10 +1,13 @@
 ---
 import { site } from '../data/site';
+import Ticker from './Ticker.astro';
 
 const { home = false } = Astro.props as { home?: boolean };
 const year = new Date().getFullYear();
 ---
 <footer class="footer">
+  <Ticker copy />
+  <p class="footer__mark" aria-hidden="true">Hardik</p>
   <div class="wrap footer__inner">
     <p>© {year} {site.name} · Mumbai</p>
     <nav aria-label="Footer">
