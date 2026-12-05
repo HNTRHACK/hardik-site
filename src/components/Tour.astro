@@ -2,6 +2,7 @@
 import Section from './Section.astro';
 import Tags from './Tags.astro';
 import { experience, wins } from '../data/site';
+import { linkedin } from '../data/linkedin';
 ---
 <Section id="tour">
   <h3 class="label reveal">Hackathons</h3>
@@ -32,4 +33,17 @@ import { experience, wins } from '../data/site';
       </li>
     ))}
   </ol>
+  {linkedin.featured.length > 0 && (
+    <>
+      <h3 class="label sub reveal">On LinkedIn</h3>
+      <ul class="posts">
+        {linkedin.featured.map((p) => (
+          <li class="card post reveal">
+            <p class="title">{p.title}</p>
+            <a href={p.url} target="_blank" rel="noopener">Read on LinkedIn <span aria-hidden="true">↗</span><span class="sr-only">: {p.title} (opens in a new tab)</span></a>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
 </Section>

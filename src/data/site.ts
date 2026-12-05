@@ -1,5 +1,6 @@
 // All home-page copy lives here. Facts come from the old portfolio
 // (MY PORTFOLIO/src/data/content.ts) and hardik-world/src/content/profile.ts.
+import { linkedin } from './linkedin';
 
 export const site = {
   name: 'Hardik Bhatia',
@@ -8,7 +9,7 @@ export const site = {
   email: 'hardik.bhatia@somaiya.edu',
   github: 'https://github.com/HNTRHACK',
   githubHandle: 'HNTRHACK',
-  linkedin: 'https://linkedin.com/in/hardik-bhatia',
+  linkedin: linkedin.url,
   lane: 'https://hardik-world.vercel.app',
   school: 'K.J. Somaiya School of Engineering',
   university: 'Somaiya Vidyavihar University',

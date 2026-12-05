@@ -3,6 +3,7 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import Section from './Section.astro';
 import { about } from '../data/site';
+import { linkedin } from '../data/linkedin';
 
 // Drop a real photo at src/assets/me/portrait.(jpg|png|webp) and it replaces the monogram.
 const found = import.meta.glob<{ default: ImageMetadata }>('../assets/me/portrait.{jpg,jpeg,png,webp,avif}', { eager: true });
@@ -33,6 +34,10 @@ const portrait = Object.values(found)[0]?.default;
         <ul>
           {about.now.map((n) => <li>{n}</li>)}
         </ul>
+        <p class="about__in">
+          <a href={linkedin.url} rel="me">On LinkedIn<span class="sr-only">:</span></a>{' '}
+          <span class="muted">{linkedin.headline} · {linkedin.role}, {linkedin.company} · {linkedin.location}</span>
+        </p>
       </div>
       <div class="reveal">
         <h3 class="label">Education</h3>
