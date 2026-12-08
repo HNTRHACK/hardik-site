@@ -1,0 +1,146 @@
+---
+// The record: achievements as a track. On laptops the section pins and scrolling moves a green
+// playhead across 16 steps; each card slams onto the pile as the playhead reaches it. Phones,
+// reduced motion and no-JS get the same ordered list, stacked.
+import Section from './Section.astro';
+import { achievements, drumFor, totals } from '../data/achievements';
+import { projects } from '../data/projects';
+import { alsoBuilt } from '../data/site';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const when = (d: string) => (d.length > 4 ? `${MONTHS[Number(d.slice(5)) - 1]} ${d.slice(0, 4)}` : d);
+for (const a of achievements) {
+  if (a.projectSlug && !projects.some((p) => p.slug === a.projectSlug)) throw new Error(`src/data/achievements.ts: no project "${a.projectSlug}"`);
+}
+const n = achievements.length;
+// Cards spread over steps 1..15 in date order; step 16 is the total line.
+const steps = achievements.map((_, i) => Math.floor(((i + 1) * 16) / (n + 1)));
+const built = projects.length + alsoBuilt.length;
+const total = [
+  totals.wins && `${totals.wins} wins`,
+  totals.finals && `${totals.finals} finals`,
+  `${totals.hackathons} hackathons`,
+  `${totals.roles} roles`,
+  `${built} built`,
+].filter(Boolean).join(' · ');
+---
+<Section id="record">
+  <a class="skip" href="#after-record">Skip the record</a>
+  <div class="rec" data-rec>
+    <div class="rec__pin">
+      <div class="rec__steps" aria-hidden="true">
+        {Array.from({ length: 16 }, (_, i) => <i class:list={{ has: steps.includes(i) }}></i>)}
+        <b class="rec__head"></b>
+      </div>
+      <ol class="rec__list">
+        {achievements.map((a, i) => (
+          <li class="card rec__card" data-step={steps[i]} data-drum={drumFor(a.kind)}>
+            <p class="rec__result">{a.result}</p>
+            <h3 class="title rec__event">{a.event}</h3>
+            <p class="mono rec__meta"><time datetime={a.date}>{when(a.date)}</time>{a.team && <> · {a.team}</>}</p>
+            <p class="rec__line">{a.oneLiner}</p>
+            {(a.proofUrl || a.projectSlug) && (
+              <p class="rec__links mono">
+                {a.projectSlug && <a href={`/work/${a.projectSlug}/`}>Case study<span class="sr-only">: {a.event}</span> →</a>}
+                {a.proofUrl && <a href={a.proofUrl} target="_blank" rel="noopener">Proof<span class="sr-only">: {a.event} (opens in a new tab)</span> ↗</a>}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p class="rec__total">{total}</p>
+      <span class="rec__progress" aria-hidden="true"><i></i></span>
+    </div>
+  </div>
+  <span id="after-record" tabindex="-1"></span>
+</Section>
+
+<script>
+  import { audible, calm, hit } from '../scripts/transport';
+
+  const rec = document.querySelector<HTMLElement>('[data-rec]')!;
+  const pin = rec.querySelector<HTMLElement>('.rec__pin')!;
+  const cards = [...rec.querySelectorAll<HTMLElement>('.rec__card')];
+  const cells = [...rec.querySelectorAll<HTMLElement>('.rec__steps i')];
+  const head = rec.querySelector<HTMLElement>('.rec__head')!;
+  const total = rec.querySelector<HTMLElement>('.rec__total')!;
+  const fill = rec.querySelector<HTMLElement>('.rec__progress i')!;
+  const wide = matchMedia('(min-width: 1024px)');
+  const clamp = (v: number) => Math.min(Math.max(v, 0), 1);
+  cards.forEach((c, i) => c.style.setProperty('--i', String(i)));
+
+  // At most one hit every 120 ms, and only once sound is already running: a scroll never starts it.
+  let last = 0;
+  const play = (drum: string) => {
+    const now = performance.now();
+    if (!audible() || now - last < 120) return;
+    last = now;
+    hit(drum as 'kick' | 'snare' | 'hat', 0.8);
+  };
+  const land = (card: HTMLElement) => {
+    card.classList.add('is-in');
+    play(card.dataset.drum!);
+    pin.animate([{ transform: 'none' }, { transform: 'translate(3px, -2px)' }, { transform: 'translate(-3px, 2px)' }, { transform: 'none' }], { duration: 220, delay: 260 });
+  };
+
+  if (!calm) {
+    let pinned = false, landed = false, distance = 0, top = 0, raf = 0;
+    const into = () => top - rec.getBoundingClientRect().top;
+
+    const update = () => {
+      raf = 0;
+      if (pinned) {
+        const p = distance ? clamp(into() / distance) : 0;
+        const at = p * 16;
+        head.style.transform = `translateX(${(Math.min(at, 15.999) * 100).toFixed(1)}%)`;
+        cells.forEach((c, i) => c.classList.toggle('on', i <= at));
+        cards.forEach((c) => {
+          const reached = Number(c.dataset.step) <= at;
+          if (reached && !c.classList.contains('is-in')) land(c);
+          else if (!reached) c.classList.remove('is-in');
+        });
+        const done = at >= 15.5;
+        if (done && !total.classList.contains('is-in')) { total.classList.add('is-in'); play('kick'); }
+        else if (!done) total.classList.remove('is-in');
+      } else {
+        // The thin line down the left edge: how far through the list the reader is.
+        const r = pin.getBoundingClientRect();
+        fill.style.transform = `scaleY(${clamp((innerHeight * 0.7 - r.top) / r.height).toFixed(3)})`;
+      }
+    };
+    const schedule = () => { raf ||= requestAnimationFrame(update); };
+
+    const measure = () => {
+      pinned = wide.matches;
+      rec.classList.toggle('is-pinned', pinned);
+      distance = pinned ? Math.round(innerHeight * 2.4) : 0;
+      top = parseFloat(getComputedStyle(pin).top) || 0;
+      // Already scrolled past: keep what's on screen in place as the section grows or shrinks.
+      const above = rec.getBoundingClientRect().bottom <= 0, was = rec.offsetHeight;
+      rec.style.height = pinned ? `${pin.offsetHeight + distance}px` : '';
+      if (above && rec.offsetHeight !== was) scrollBy({ top: rec.offsetHeight - was, behavior: 'instant' });
+      update();
+      // Pinning made the page longer, so a link to a later section lands again.
+      if (!landed && pinned && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+      landed = true;
+    };
+
+    // Phones: each card slams in as it scrolls into view.
+    const seen = new IntersectionObserver((entries) => {
+      for (const e of entries) if (!pinned && e.isIntersecting && !e.target.classList.contains('is-in')) land(e.target as HTMLElement);
+    }, { threshold: 0.35 });
+    cards.forEach((c) => seen.observe(c));
+
+    // A focused card that hasn't landed yet: move the playhead to it.
+    rec.addEventListener('focusin', (e) => {
+      const card = (e.target as Element).closest<HTMLElement>('.rec__card');
+      if (!pinned || !card || card.classList.contains('is-in')) return;
+      // After the browser's own scroll to the focused link, or it would undo this.
+      requestAnimationFrame(() => scrollTo({ top: scrollY - into() + (Number(card.dataset.step) / 16) * distance + 2, behavior: 'instant' }));
+    });
+
+    addEventListener('scroll', schedule, { passive: true });
+    new ResizeObserver(measure).observe(pin);
+    wide.addEventListener('change', measure);
+  }
+</script>

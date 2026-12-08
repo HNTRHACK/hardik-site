@@ -51,6 +51,19 @@ const portrait = Object.values(found)[0]?.default;
         </ul>
       </div>
     </div>
+    {linkedin.featured.length > 0 && (
+      <div>
+        <h3 class="label reveal">On LinkedIn</h3>
+        <ul class="posts">
+          {linkedin.featured.map((p) => (
+            <li class="card post reveal">
+              <p class="title">{p.title}</p>
+              <a href={p.url} target="_blank" rel="noopener">Read on LinkedIn <span aria-hidden="true">↗</span><span class="sr-only">: {p.title} (opens in a new tab)</span></a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
     <dl class="skills" aria-label="Skills">
       {about.skills.map((g) => (
         <div class="skills__row reveal">

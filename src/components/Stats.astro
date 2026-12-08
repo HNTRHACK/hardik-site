@@ -2,7 +2,8 @@
 import Section from './Section.astro';
 import { github, freshness, date, plural, type Day } from '../data/github';
 import { projects } from '../data/projects';
-import { wins, alsoBuilt, site } from '../data/site';
+import { alsoBuilt, site } from '../data/site';
+import { totals } from '../data/achievements';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const cal = github.calendar;
@@ -34,7 +35,7 @@ const range = days.length ? `${date(days[0]!.date)} to ${date(days.at(-1)!.date)
 const nums = [
   cal && { v: String(cal.total), k: 'GitHub contributions in the last year', live: true },
   github.repos && { v: String(github.repos.publicRepos), k: 'Public repositories' },
-  { v: String(wins.length), k: 'Hackathons since 2024' },
+  { v: String(totals.hackathons), k: 'Hackathons since 2024' },
   { v: `${projects.length} + ${alsoBuilt.length}`, k: 'Projects: case studies + also built' },
 ].filter((n) => !!n);
 ---
