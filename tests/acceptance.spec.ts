@@ -3,93 +3,93 @@ import { expect, test, type Page } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { parseRiff } from '../src/data/parse-riff';
 import { riff } from '../src/data/riff';
+import { achievements, boardLine } from '../src/data/achievements';
 
-const DRUMS = ['kick', 'snare', 'hat', 'crash', 'tom', 'ride'];
-const PIECES = [...DRUMS, 'guitar'];
+const KEYS = { kick: 's', tom: 'd', snare: 'f', hat: 'j', crash: 'k', ride: 'l', guitar: 'g' } as const;
+const DRUMS = ['kick', 'tom', 'snare', 'hat', 'crash', 'ride'] as const;
 const riffNotes = parseRiff(riff, readFileSync('src/data/riff.ts', 'utf8')).flat().length;
-const pad = (page: Page, piece: string) => page.locator(`[data-piece="${piece}"] .pad`);
 const live = (page: Page) => page.locator('[data-say]');
 const soundOff = (page: Page) => page.addInitScript(() => { if (!localStorage.getItem('sound')) localStorage.setItem('sound', 'off'); });
 
-/** Counts visible reactions and real buffer starts, so "it plays" means sound was scheduled. */
+/** Counts real buffer starts, so "it plays" means sound was scheduled. Drum hits carry a little
+ * random pitch; guitar notes play at exactly 1, which tells the two apart. */
 async function spy(page: Page) {
   await page.addInitScript(() => {
-    const w = window as unknown as { hits: string[]; sounds: number; buzz: number };
-    Object.assign(w, { hits: [], sounds: 0, buzz: 0 });
-    new MutationObserver((ms) => {
-      for (const m of ms) {
-        const el = m.target as HTMLElement;
-        if (el.classList?.contains('is-hit') && !m.oldValue?.includes('is-hit')) w.hits.push(el.dataset.piece!);
-      }
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    const w = window as unknown as { sounds: number; guitar: number };
+    Object.assign(w, { sounds: 0, guitar: 0 });
     const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...a) { w.sounds++; return start.apply(this, a); };
-    navigator.vibrate = () => { w.buzz++; return true; };
+    AudioBufferSourceNode.prototype.start = function (...a) { w.sounds++; if (this.playbackRate.value === 1) w.guitar++; return start.apply(this, a); };
   });
 }
-const hits = (page: Page) => page.evaluate(() => (window as unknown as { hits: string[] }).hits);
 const sounds = (page: Page) => page.evaluate(() => (window as unknown as { sounds: number }).sounds);
-const buzz = (page: Page) => page.evaluate(() => (window as unknown as { buzz: number }).buzz);
+const guitar = (page: Page) => page.evaluate(() => (window as unknown as { guitar: number }).guitar);
 /** Laptops: scroll to where the setlist pins, with the first cards showing. */
-const toCards = (page: Page) => page.evaluate(() => scrollTo({ top: document.querySelector('[data-rail]')!.getBoundingClientRect().top + scrollY - 60, behavior: 'instant' }));
+const toCards = async (page: Page) => (await settle(page), page.evaluate(() => scrollTo({ top: document.querySelector('[data-rail]')!.getBoundingClientRect().top + scrollY - 60, behavior: 'instant' })));
 // The page asks GitHub for a newer push. Tests answer for GitHub, so they never spend the real
 // rate limit (60 an hour) and always see the build's data unless a test says otherwise.
 test.beforeEach(async ({ page }) => { await page.route('https://api.github.com/**', (r) => r.fulfill({ json: [] })); });
 
-const strike = (page: Page, piece: string, touch: boolean) => (touch ? pad(page, piece).tap() : pad(page, piece).click());
+/** The board ticks quietly once sound runs; tests that count every sound stop it with Pause motion. */
+const quiet = (page: Page) => page.addInitScript(() => localStorage.setItem('still', '1'));
+/** Laptops: wait for both pinned sections to have measured, so scroll positions are final. */
+const settle = (page: Page) => page.waitForFunction(() => !matchMedia('(min-width: 1024px)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches || document.querySelector('[data-rec]')!.classList.contains('is-pinned'));
 
-test('0. nothing makes sound until asked, and every piece plays', async ({ page, hasTouch }) => {
+/** The drum keys work anywhere on the page. */
+const strike = (page: Page, piece: keyof typeof KEYS) => page.keyboard.press(KEYS[piece]);
+
+test('0. nothing makes sound until asked; every drum key and the riff play', async ({ page }) => {
   await spy(page);
+  await quiet(page);
   await page.goto('/');
   await page.waitForTimeout(800);
   expect(await sounds(page)).toBe(0);
-  for (const p of DRUMS) await strike(page, p, !!hasTouch);
+  for (const p of DRUMS) await strike(page, p);
   await expect.poll(() => sounds(page), { timeout: 8000 }).toBe(DRUMS.length);
-  expect(new Set(await hits(page))).toEqual(new Set(DRUMS));
-  // The guitar plays the whole riff, once, without changing what the player has selected.
-  await strike(page, 'guitar', !!hasTouch);
+  // G plays the whole riff, once, without changing what the player has selected.
+  await strike(page, 'guitar');
   await expect(page.locator('[data-now]')).toHaveText('Now playing: Guitar riff');
   await expect(live(page)).toHaveText('Stopped', { timeout: 12_000 });
   expect(await sounds(page)).toBe(DRUMS.length + riffNotes);
-  expect(new Set(await hits(page))).toEqual(new Set(PIECES));
   await expect(page.locator('[data-transport-play]')).toContainText('Play groove');
-  if (hasTouch) expect(await buzz(page)).toBeGreaterThan(0);
-  await expect(page.locator('[data-tune]')).toBeHidden();
 });
 
-test('1. sound off: the snare still moves and "Turn on" appears by the kit', async ({ page, hasTouch }) => {
+test('1. the drum kit picture is off the home page, and the keys still play from anywhere', async ({ page }) => {
+  await spy(page);
+  await quiet(page);
+  await page.goto('/');
+  await expect(page.locator('.kit, [data-piece], .cue')).toHaveCount(0);
+  await expect(page.locator('.kit__name')).toHaveCount(0);
+  await expect(page.locator('.nav a.nav__name')).toHaveText('Hardik Bhatia');
+  // Far down the page, nothing focused: still a snare.
+  await page.evaluate(() => document.getElementById('stats')!.scrollIntoView({ behavior: 'instant' }));
+  await strike(page, 'snare');
+  await expect.poll(() => sounds(page)).toBe(1);
+  // The switch turns them off (WCAG 2.1.4), and it is remembered.
+  await page.locator('[data-keys]').evaluate((b) => (b as HTMLButtonElement).click());
+  await strike(page, 'snare');
+  await page.waitForTimeout(300);
+  expect(await sounds(page)).toBe(1);
+  await page.reload();
+  await expect(page.locator('[data-keys]')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('2. sound off: keys stay silent until it is turned on', async ({ page }) => {
   await soundOff(page);
   await spy(page);
   await page.goto('/');
-  await strike(page, 'snare', !!hasTouch);
-  expect(await hits(page)).toContain('snare');
-  await expect(page.locator('[data-note]')).toHaveText('Sound is off · Turn on');
-  await expect(page.locator('[data-note]')).toBeInViewport();
+  await strike(page, 'snare');
+  await page.waitForTimeout(300);
   expect(await sounds(page)).toBe(0);
-  await page.locator('[data-note] button').click();
+  await page.locator('[data-sound]').click();
   await expect(page.locator('[data-sound]')).toHaveText('Sound on');
-  await expect(page.locator('[data-note]')).toBeEmpty();
-  await strike(page, 'snare', !!hasTouch);
+  await strike(page, 'snare');
   await expect.poll(() => sounds(page)).toBeGreaterThan(0);
   await page.reload();
   await expect(page.locator('[data-sound]')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('2. keyboard only: kit, every piece, a row from the player, every project', async ({ page }) => {
-  await spy(page);
+test('2b. keyboard only: a row from the player, every project', async ({ page }) => {
   await page.goto('/');
-  const kit = page.getByRole('group', { name: 'Drum kit' });
-  for (let i = 0; i < 25 && !(await kit.evaluate((k) => k === document.activeElement)); i++) await page.keyboard.press('Tab');
-  await expect(kit).toBeFocused();
-  const y = await page.evaluate(() => scrollY);
-  for (const k of [' ', 'f', 'j', 'k', 'd', 'l', 'g']) await page.keyboard.press(k);
-  await expect.poll(async () => new Set(await hits(page))).toEqual(new Set(PIECES));
-  await page.keyboard.press('g');
-  await expect(live(page)).toHaveText('Stopped');
-  expect(await page.evaluate(() => scrollY)).toBe(y);
-  await page.keyboard.press('Tab');
-  await expect(page.locator('.pc:focus')).toHaveAttribute('aria-label', /, press /);
-
   const row = page.getByRole('button', { name: 'Select OMEN for the player' });
   await row.focus();
   await page.keyboard.press('Enter');
@@ -114,14 +114,13 @@ test('2. keyboard only: kit, every piece, a row from the player, every project',
 test('3. typing in the form never plays a drum', async ({ page }) => {
   await spy(page);
   await page.goto('/');
-  // A tall window keeps the kit on screen while the form has focus.
-  await page.setViewportSize({ width: page.viewportSize()!.width, height: 20000 });
   await page.locator('#hi-name').focus();
-  await page.keyboard.type('f jkdl g');
+  await page.keyboard.type('sdf jkl g');
   await page.locator('#hi-topic').focus();
   await page.keyboard.press('f');
-  expect(await hits(page)).toEqual([]);
-  await expect(page.locator('#hi-name')).toHaveValue('f jkdl g');
+  await page.waitForTimeout(300);
+  expect(await sounds(page)).toBe(0);
+  await expect(page.locator('#hi-name')).toHaveValue('sdf jkl g');
 });
 
 test('4. one thing plays at a time, and it is announced', async ({ page }) => {
@@ -168,33 +167,18 @@ test('6. an empty name is explained, focused, and nothing typed is lost', async 
   await expect(page.locator('[data-hint]')).toContainText('Mail app didn’t open?', { timeout: 6000 });
 });
 
-test('7. 375px and 200% zoom: no sideways scroll, targets big enough, two drums at once', async ({ page, hasTouch, context }) => {
-  await spy(page);
+test('7. 375px and 200% zoom: no sideways scroll, targets big enough', async ({ page, hasTouch }) => {
   // 200% zoom on a 1440px laptop is a 720px page; on a 375px phone it is 188px, below WCAG's 320px floor.
   for (const width of hasTouch ? [375, 320, 430] : [720, 512, 375]) {
     await page.setViewportSize({ width, height: 667 });
     await page.goto('/');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    for (const s of ['.steps', '[data-transport-play]', '[data-sound]', '#hi-name', '.pill--fill']) {
+    for (const s of ['.steps', '[data-transport-play]', '[data-sound]', '#hi-name', '.pill--fill', '.rec__links a']) {
       const b = (await page.locator(s).first().boundingBox())!;
       expect(b.height, s).toBeGreaterThanOrEqual(44);
       expect(b.x + b.width, s).toBeLessThanOrEqual(width);
     }
   }
-  if (!hasTouch) return;
-  await page.setViewportSize({ width: 375, height: 667 });
-  await page.goto('/');
-  for (const p of PIECES) {
-    const b = (await pad(page, p).boundingBox())!;
-    expect(Math.min(b.width, b.height), p).toBeGreaterThanOrEqual(56);
-  }
-  await pad(page, 'tom').tap();
-  const at = async (p: string) => { const b = (await pad(page, p).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-  const cdp = await context.newCDPSession(page);
-  const [a, b] = [await at('ride'), await at('snare')];
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...a, id: 1 }, { ...b, id: 2 }] });
-  expect(await hits(page)).toEqual(expect.arrayContaining(['ride', 'snare']));
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 });
 
 test('8. the player never covers the end of a page, and no page scrolls sideways', async ({ page }) => {
@@ -229,25 +213,26 @@ for (const path of ['/', '/work/omen/', '/404.html']) {
   });
 }
 
-test('10. reduced motion: still, fully visible, and still playable', async ({ page, hasTouch }) => {
+test('10. reduced motion: still, fully visible, and still playable', async ({ page }) => {
   await spy(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await strike(page, 'crash', !!hasTouch);
+  await strike(page, 'crash');
   await expect.poll(() => sounds(page), { timeout: 8000 }).toBe(1);
   await page.locator('[data-transport-play]').click();
   await expect(page.locator('[data-now]')).toHaveText('Now playing: Groove · Drums');
   await page.waitForTimeout(900);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
-  expect(await buzz(page)).toBe(0);
-  expect(await page.evaluate(() => [...document.querySelectorAll('.reveal')].filter((e) => getComputedStyle(e).opacity !== '1').length)).toBe(0);
+  expect(await page.evaluate(() => [...document.querySelectorAll('.reveal, .rec__card, .rec__total')].filter((e) => getComputedStyle(e).opacity !== '1').length)).toBe(0);
 });
 
-test('11. without JavaScript the kit is a picture and the setlist a list', async ({ browser, baseURL }) => {
+test('11. without JavaScript the record and the setlist are plain lists', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
   const page = await context.newPage();
   await page.goto('/');
-  await expect(page.getByRole('img', { name: /A drum kit/ })).toBeVisible();
+  await expect(page.locator('ol.rec__list > li')).toHaveCount(achievements.length);
+  await expect(page.locator('.rec__card').first()).toBeVisible();
+  await expect(page.locator('.flap__row')).toHaveCount(achievements.length);
   await expect(page.locator('.track__title a')).toHaveCount(6);
   await expect(page.locator('.transport')).toBeHidden();
   await expect(page.locator('.nav__links a').first()).toBeVisible();
@@ -275,24 +260,23 @@ test('12. phone menu: Esc and Back close it, focus returns, links work', async (
   await expect(page.locator('#engineering-title')).toBeInViewport();
 });
 
-test('14. the first hit waits for tuning and is never dropped', async ({ page, hasTouch }) => {
+test('14. the first hit waits for the sounds to load and is never dropped', async ({ page }) => {
   await spy(page);
+  await quiet(page);
   await page.route('**/drums.*.js', async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
   await page.goto('/');
-  await strike(page, 'snare', !!hasTouch);
-  await expect(page.locator('[data-tune]')).toHaveText('Tuning the kit…');
-  await expect(page.locator('[data-tune]')).toBeVisible();
+  await strike(page, 'snare');
+  await page.waitForTimeout(300);
+  expect(await sounds(page)).toBe(0);
   await expect.poll(() => sounds(page)).toBe(1);
-  await expect(page.locator('[data-tune]')).toBeHidden();
 });
 
-test('15. no audio: visuals still work and the page says why', async ({ page, hasTouch }) => {
+test('15. no audio: playback still moves and the player says why', async ({ page }) => {
   await spy(page);
   await page.addInitScript(() => { delete (window as { AudioContext?: unknown }).AudioContext; });
   await page.goto('/');
-  await strike(page, 'snare', !!hasTouch);
-  expect(await hits(page)).toContain('snare');
-  await expect(page.locator('[data-note]')).toHaveText('Sound isn’t available in this browser.');
+  await strike(page, 'snare');
+  await expect(page.locator('[data-now]')).toHaveText('No sound in this browser');
   await toCards(page);
   await page.locator('[data-play="omen"]').click();
   await expect(page.locator('[data-track="omen"] .is-now')).toHaveCount(1);
@@ -329,11 +313,11 @@ test('17. red, green, amber and pink each keep to their job', async ({ page }) =
         const s = getComputedStyle(e);
         const name = `${e.tagName}.${e.getAttribute('class')}`;
         const text = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
-        if (e.closest('.kit__svg, .steps, .heat__grid, .legend')) continue;
+        if (e.closest('.steps, .heat__grid, .legend, .rec__steps')) continue;
         // Text on red is black.
         if (s.backgroundColor === RED && text && s.color !== BLACK) bad.push(`text on red isn't black ${name}`);
         // Green means live: the ticker, the live counter and dot, the last-commit time, the player's LED.
-        if (text && s.color === GREEN && !e.closest('.ticker, .num--live, .live, [data-live]')) bad.push(`green text ${name}`);
+        if (text && s.color === GREEN && !e.closest('.ticker, .num--live, .live, [data-live], .score')) bad.push(`green text ${name}`);
         if (s.color === GREEN && s.backgroundColor === BONE) bad.push(`green on bone ${name}`);
         if ((s.color === PINK || s.backgroundColor === PINK) && !e.closest('.mode')) bad.push(`pink outside the guitar ${name}`);
         if (text && s.color === AMBER) amber++;
@@ -344,7 +328,7 @@ test('17. red, green, amber and pink each keep to their job', async ({ page }) =
     expect(stray, path).toEqual([]);
   }
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Builds AI systems and full-stack products in Mumbai.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Builds AI systems. Hacks in 36 hours.');
   await expect(page.locator('.about__track')).toContainText('Favourite drum track: Waiting for the End — Linkin Park');
   const track = page.getByRole('link', { name: /Waiting for the End/ });
   await expect(track).toHaveAttribute('target', '_blank');
@@ -376,6 +360,7 @@ const jump = async (page: Page, y: number) => {
 
 test('18. work: pins on a laptop, swipes with snap on a phone, the page never scrolls sideways', async ({ page, isMobile, context }) => {
   await page.goto('/');
+  await settle(page);
   let r = await railInfo(page);
   expect(r.pageWidth).toBe(0);
   if (isMobile) {
@@ -427,6 +412,7 @@ test('18. work: pins on a laptop, swipes with snap on a phone, the page never sc
 test('19. work: resizing mid-scroll keeps the same card, in and out of the pin', async ({ page, isMobile }) => {
   test.skip(isMobile, 'pinning is for laptops');
   await page.goto('/');
+  await settle(page);
   const r = await railInfo(page);
   await jump(page, r.start + r.distance * 0.4);
   await expect(page.locator('[data-count-now]')).toHaveText('03');
@@ -450,6 +436,8 @@ test('25. a link to a section below the pinned setlist lands on it', async ({ pa
 
 test('20. work: keyboard, skip link and reduced motion', async ({ page, isMobile }) => {
   await page.goto('/');
+  await settle(page);
+  await settle(page);
   const skip = page.getByRole('link', { name: 'Skip project list' });
   await skip.focus();
   await page.keyboard.press('Tab');
@@ -486,12 +474,12 @@ test('21. the groove switch: three parts, remembered, changes mid-play', async (
   await expect(radio('Drums')).toBeChecked();
   await page.locator('[data-transport-play]').click();
   await expect(page.locator('[data-now]')).toHaveText('Now playing: Groove · Drums');
-  await expect.poll(async () => (await hits(page)).includes('kick')).toBe(true);
-  expect(await hits(page)).not.toContain('guitar');
+  await expect.poll(() => sounds(page)).toBeGreaterThan(4);
+  expect(await guitar(page)).toBe(0);
   await pick('Both');
   await expect(page.locator('[data-now]')).toHaveText('Now playing: Groove · Both');
   await expect(live(page)).toHaveText('Playing groove, drums and guitar');
-  await expect.poll(async () => (await hits(page)).includes('guitar')).toBe(true);
+  await expect.poll(() => guitar(page)).toBeGreaterThan(0);
   await page.locator('[data-transport-play]').click();
   await expect(live(page)).toHaveText('Stopped');
   await page.reload();
@@ -512,6 +500,7 @@ test('22. "Both" stays in sync for 30 seconds', async ({ page }) => {
     // Drum hits carry a little random pitch; guitar notes play at exactly 1.
     AudioBufferSourceNode.prototype.start = function (when = 0, ...a) { w.starts.push({ when, now: this.context.currentTime, guitar: this.playbackRate.value === 1 }); return start.call(this, when, ...a); };
     localStorage.setItem('groove', 'both');
+    localStorage.setItem('still', '1');
   });
   await page.goto('/');
   await page.locator('[data-transport-play]').click();
@@ -621,10 +610,10 @@ test('28. reduced motion turns off every effect, and nothing hides content', asy
     hidden: [...document.querySelectorAll('.ch')].filter((c) => getComputedStyle(c).transform !== 'none').length,
     marquee: getComputedStyle(document.querySelector('.marquee__track')!).flexWrap,
     dup: getComputedStyle(document.querySelector('.marquee__dup')!).display,
-    cue: getComputedStyle(document.querySelector('.cue')!).display,
-    hint: getComputedStyle(document.querySelector('.kit__hint')!).display,
+    rows: [...document.querySelectorAll('.flap__row')].filter((r) => getComputedStyle(r).display !== 'none').length,
+    pinned: document.querySelector('[data-rec]')!.classList.contains('is-pinned'),
   }));
-  expect(state).toEqual({ animations: 0, loader: false, lettersGo: false, hidden: 0, marquee: 'wrap', dup: 'none', cue: 'none', hint: 'block' });
+  expect(state).toEqual({ animations: 0, loader: false, lettersGo: false, hidden: 0, marquee: 'wrap', dup: 'none', rows: achievements.length, pinned: false });
 });
 
 test('29. "Pause motion" stops everything that loops, and is remembered', async ({ page }) => {
@@ -643,7 +632,102 @@ test('29. "Pause motion" stops everything that loops, and is remembered', async 
 test('30. the loader shows once a session and never blocks', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('[data-loader]')).toBeAttached();
-  await page.getByRole('link', { name: 'Open to internships' }).click();
+  await page.getByRole('link', { name: 'See the record' }).click();
   await page.goto('/work/omen/');
   await expect(page.locator('[data-loader]')).not.toBeAttached();
+});
+
+// ---------- The landing and the record ----------
+test('31. the board shows real results, and Pause motion stops it', async ({ page }) => {
+  await page.goto('/');
+  const real = achievements.map(boardLine).map(([a, b]) => `${a} ${b}`);
+  const shown = () => page.locator('.flap__row').evaluateAll((rows) => rows.slice(0, 3).map((r) => [...r.querySelectorAll('.flap__line')].map((l) => l.textContent!.trim().replace(/\s+/g, ' ')).join(' ')));
+  for (const row of await shown()) expect(real).toContain(row);
+  // Between flips (every 3 s, done in about 1.1 s) every row is again a real result.
+  await page.waitForTimeout(5000);
+  const later = await shown();
+  for (const row of later) expect(real).toContain(row);
+  await page.getByRole('button', { name: 'Pause motion' }).click();
+  await page.waitForTimeout(3500);
+  expect(await shown()).toEqual(later);
+  // The numbers are real too.
+  await expect(page.locator('.score__v .sr-only')).toHaveText([String(achievements.filter((a) => a.hackathon).length), /^\d+$/, /^\d+$/, /^\d+$/]);
+});
+
+const toRecord = (page: Page, f: number) => page.evaluate((f) => {
+  const r = document.querySelector<HTMLElement>('[data-rec]')!;
+  const start = r.getBoundingClientRect().top + scrollY - 60;
+  scrollTo({ top: start + (r.offsetHeight - r.querySelector<HTMLElement>('.rec__pin')!.offsetHeight) * f, behavior: 'instant' });
+}, f);
+
+test('32. the record pins on a laptop and stacks on a phone', async ({ page, isMobile }) => {
+  await page.goto('/');
+  await settle(page);
+  const landed = () => page.locator('.rec__card.is-in').count();
+  if (isMobile) {
+    expect(await page.locator('[data-rec]').getAttribute('class')).not.toContain('is-pinned');
+    for (const card of await page.locator('.rec__card').all()) { await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(80); }
+    await expect.poll(landed).toBe(achievements.length);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    return;
+  }
+  await expect(page.locator('[data-rec]')).toHaveClass(/is-pinned/);
+  await toRecord(page, 0.02);
+  await page.waitForTimeout(150);
+  const pinTop = () => page.locator('.rec__pin').evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  expect(await pinTop()).toBe(60);
+  expect(await landed()).toBe(0);
+  await toRecord(page, 0.5);
+  await expect.poll(landed).toBeGreaterThan(2);
+  expect(await landed()).toBeLessThan(achievements.length);
+  expect(await pinTop()).toBe(60);
+  await toRecord(page, 1);
+  await expect.poll(landed).toBe(achievements.length);
+  await expect(page.locator('.rec__total')).toHaveClass(/is-in/);
+  // Scrolling back lifts the later cards off the pile again.
+  await toRecord(page, 0.2);
+  await expect.poll(landed).toBeLessThan(3);
+  // Released after the end.
+  await toRecord(page, 1);
+  await page.mouse.wheel(0, 600);
+  await expect.poll(pinTop).toBeLessThan(60);
+  // A focused card that hasn't landed yet brings the playhead to it.
+  await toRecord(page, 0);
+  const linked = page.locator('.rec__card:has(a)').last();
+  await linked.locator('a').first().focus();
+  await expect(linked).toHaveClass(/is-in/);
+});
+
+test('33. the record makes no sound until sound is running, then at most one hit per 120 ms', async ({ page, isMobile }) => {
+  await spy(page);
+  await quiet(page);
+  await page.goto('/');
+  const through = async () => {
+    if (isMobile) for (const card of await page.locator('.rec__card').all()) await card.scrollIntoViewIfNeeded();
+    else for (const f of [0.3, 0.6, 1]) { await toRecord(page, f); await page.waitForTimeout(50); }
+  };
+  // Sound is on by default, but nothing has been pressed: scrolling must stay silent.
+  await through();
+  await page.waitForTimeout(400);
+  expect(await sounds(page)).toBe(0);
+  // Press a key once (a real gesture), then scroll back and through again, fast.
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await strike(page, 'hat');
+  await expect.poll(() => sounds(page)).toBe(1);
+  await page.reload();
+  await strike(page, 'hat');
+  await expect.poll(() => sounds(page)).toBe(1);
+  const t0 = Date.now();
+  if (isMobile) {
+    await page.locator('.rec__total').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+  } else {
+    // One jump lands every card in the same frame: only one may sound.
+    await toRecord(page, 1);
+    await page.waitForTimeout(300);
+  }
+  const hitsPlayed = (await sounds(page)) - 1;
+  expect(hitsPlayed).toBeGreaterThan(0);
+  expect(hitsPlayed).toBeLessThanOrEqual(Math.ceil((Date.now() - t0) / 120) + 1);
+  if (!isMobile) expect(hitsPlayed).toBe(1);
 });
