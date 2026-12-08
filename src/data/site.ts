@@ -19,10 +19,10 @@ export const site = {
 
 /** Clear label first, music subtitle second. `nav` is the short form for the header. */
 export const sections = [
+  { id: 'record', label: 'The record', nav: 'Record', sub: 'Scroll to play' },
   { id: 'about', label: 'About', nav: 'About', sub: 'Verse' },
   { id: 'work', label: 'Work', nav: 'Work', sub: 'The setlist' },
   { id: 'engineering', label: 'Engineering', nav: 'Engineering', sub: 'Behind the desk' },
-  { id: 'tour', label: 'Hackathons & experience', nav: 'Experience', sub: 'Tour dates' },
   { id: 'fun', label: 'Built for fun', nav: 'Built for fun', sub: 'B-side' },
   { id: 'stats', label: 'Stats', nav: 'Stats', sub: 'My year in beats' },
   { id: 'hi', label: 'Say hi', nav: 'Say hi', sub: 'Count me in' },
@@ -31,7 +31,7 @@ export const sections = [
 export type SectionId = (typeof sections)[number]['id'];
 
 export const hero = {
-  intro: 'Builds AI systems and full-stack products in Mumbai.',
+  intro: 'Builds AI systems. Hacks in 36 hours.',
 };
 
 export const whatIDo = [
@@ -74,49 +74,6 @@ export const about = {
     { group: 'Data & tools', items: ['PostgreSQL', 'Prisma', 'Supabase', 'MongoDB', 'Pandas', 'Git', 'Docker', 'Figma'] },
   ],
 };
-
-export const experience = [
-  {
-    period: '2026 – Now',
-    org: 'CSI KJSSE',
-    initial: 'CSI',
-    role: 'Joint Operations & PR Head',
-    impact: 'Lead operations across 5 functions with a team of 43+. Plan and run technical events for 400+ attendees each.',
-    tags: ['Operations', 'PR', 'Events'],
-  },
-  {
-    period: 'Nov 2025',
-    org: 'Mumbai Hacks',
-    initial: 'MH',
-    role: 'AI Developer: Mind Mates',
-    impact: 'Built and deployed a full-stack AI platform in 24 hours. Backend services and REST APIs with JWT auth, plus sentiment analysis for recommendations.',
-    tags: ['FastAPI', 'Node.js', 'MongoDB', 'NLP'],
-  },
-  {
-    period: 'May – Jul 2025',
-    org: 'SWDC, KJSSE',
-    initial: 'SW',
-    role: 'Frontend Developer: Virtual Lab',
-    impact: 'Responsive React interfaces for a platform where students run engineering experiments online, wired to the backend REST APIs.',
-    tags: ['React', 'REST APIs'],
-  },
-  {
-    period: 'Oct 2024 – Apr 2025',
-    org: 'CSI KJSSE',
-    initial: 'CSI',
-    role: 'First-Year Representative',
-    impact: 'Helped deliver IDEA Hackathon, Bid by Bit 3.0 and an Algo Trading Workshop: logistics and communication.',
-    tags: ['Events', 'Logistics'],
-  },
-];
-
-// `city` is left empty where it isn't recorded; the column is then blank.
-export const wins = [
-  { year: '2026', event: 'ETHGlobal Mumbai', city: 'Mumbai', fact: 'Selected for the 36-hour Ethereum hackathon (500+ builders). Built OMEN, ChaiPay and CareSeal.' },
-  { year: '2026', event: 'BigD Datathon', city: '', fact: 'Frontend lead on ORION, AI traffic forecasting for Mumbai.' },
-  { year: '2025', event: 'Mumbai Hacks', city: 'Mumbai', fact: 'Shipped Mind Mates, a full-stack AI platform, in 24 hours.' },
-  { year: '2024', event: 'Smart India Hackathon', city: 'India', fact: 'Built and pitched a solution to a real-world problem statement at India’s national hackathon.' },
-];
 
 export const alsoBuilt = [
   { title: 'CareSeal', line: 'Medical-aid claim verification with signed attestations and an anomaly screen. 22 tests.', stack: 'FastAPI, Supabase RLS, EIP-191, IsolationForest', context: 'ETHGlobal Mumbai 2026', href: 'https://github.com/HNTRHACK/careseal' },
