@@ -52,6 +52,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 html {
   -webkit-text-size-adjust: 100%;
+  /* The pinned sections keep the reader in place themselves; the browser's guess would double it. */
+  overflow-anchor: none;
   scroll-padding-block: calc(var(--nav-h) + 16px) calc(var(--bar-h) + var(--safe) + 32px);
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
@@ -212,6 +214,8 @@ html:not(.js) .transport { display: none; }
 .transport__tempo { display: none; color: var(--grey); white-space: nowrap; }
 .transport__sound { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-width: 44px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: none; color: var(--bone); font-family: var(--mono); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
 .transport__sound[aria-pressed='false'] { border-style: dashed; border-color: var(--grey); }
+.transport__keys { flex: none; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r); background: none; color: var(--grey); font-family: var(--mono); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+.transport__keys[aria-pressed='true'] { color: var(--bone); }
 .transport__sound:not([aria-pressed='false']) .i-off, .transport__sound[aria-pressed='false'] .i-on { display: none; }
 @media (max-width: 599px), (max-height: 480px) and (max-width: 1023px) {
   /* Icons for play and sound; their words stay for screen readers. The rest goes to the switch. */
@@ -235,7 +239,8 @@ html:not(.js) .transport { display: none; }
 }
 
 /* ---------- Hero ---------- */
-.hero { padding-top: 24px; display: grid; gap: 32px; }
+/* Clipped sideways: the stamp starts its slam at 1.7x and the hero shakes. */
+.hero { padding-top: 24px; display: grid; gap: 32px; overflow-x: clip; }
 .hero__title { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: -0.02em; font-size: clamp(1.375rem, 6.3vw, 2.5rem); line-height: 1.12; }
 /* Each word masks its letters as they rise. */
 .hero__title .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.06em; margin-bottom: -0.06em; }
@@ -243,57 +248,37 @@ html:not(.js) .transport { display: none; }
 .stamp { display: inline-block; vertical-align: top; margin: 0.05em 0 0 0.1em; padding: 0 0.12em; background: var(--red); rotate: -4deg; border-radius: 2px; }
 .stamp svg { width: 3.6em; height: auto; }
 .hero__now .live { color: var(--green); }
-.hero__open { margin-top: 16px; }
-.hero__now { margin-top: 8px; color: var(--grey); max-width: 52ch; }
-.hero__kit { min-width: 0; }
-.kit { position: relative; max-width: 760px; margin-inline: auto; }
-.kit__svg { width: 100%; overflow: visible; border-radius: var(--r); touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-.kit__name { font-family: var(--display); font-weight: 900; letter-spacing: -0.02em; }
-.pc { cursor: pointer; outline: none; }
-html:not(.js) .pc { cursor: default; }
-.pad { fill: transparent; stroke: transparent; stroke-width: 5; pointer-events: all; }
-.pc:focus-visible .pad { stroke: var(--bone); stroke-width: 4; }
-/* Without motion, a hit shows as a brief outline instead. */
-@media (prefers-reduced-motion: reduce) { .pc.is-hit .pad { stroke: var(--green); } }
-.kit__svg:focus-visible { outline-offset: -3px; }
-/* A hit lights a green ring: green is "now". */
-.ripple { fill: none; stroke: var(--green); stroke-width: 5; opacity: 0; }
-.squash, .swing, .shimmer, .ripple { transform-box: fill-box; transform-origin: center; }
-.wobble { transform-box: fill-box; transform-origin: 50% 90%; }
-.key { display: none; pointer-events: none; }
-.key rect { fill: var(--black); stroke: var(--bone); stroke-width: 2; }
-.key text { fill: var(--bone); font: 700 20px var(--mono); text-anchor: middle; }
-@media (hover: hover) and (pointer: fine) { .js .kit__svg:is(:hover, :focus, :focus-within) .key { display: block; } }
-.kit__role { text-align: center; margin: 4px auto 0; font-size: 15px; color: var(--grey); }
-.kit__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; min-height: 48px; font-size: 14px; color: var(--grey); }
-html:not(.js) .kit__bar { display: none; }
-/* The on/off switch for the letter keys shows with them; Tab brings it up too. */
-@media (hover: hover) and (pointer: fine) { .hero__kit:not(:hover, :focus-within) [data-keys] { opacity: 0; } }
-.kit__note:empty { display: none; }
-/* One of amber's two jobs: sound is off or missing. */
-.kit__note { color: var(--amber); }
-/* The stick cue says "tap the drums"; without motion these words do. */
-.kit__hint { display: none; font-size: 13px; }
-@media (prefers-reduced-motion: reduce) { .kit__hint { display: block; } }
-.cue { pointer-events: none; display: none; }
-.cue text { font-family: var(--mono); }
-@media (prefers-reduced-motion: no-preference) { .js .cue { display: block; } }
-.cue-done .cue, .still .cue { display: none; }
-.kit__tune { position: absolute; translate: -50% -50%; background: var(--bone); color: var(--black); padding: 4px 12px; border-radius: var(--r); pointer-events: none; white-space: nowrap; }
-@media (min-width: 1024px) {
-  .hero { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); align-items: center; gap: var(--gutter); padding-top: 0; }
-  .hero__text { padding-right: 24px; }
-  .hero__title { font-size: clamp(1.75rem, 2.75vw, 3rem); line-height: 1.1; }
-  .hero__open { margin-top: 28px; }
-  .kit { max-width: min(760px, calc((100svh - var(--nav-h) - var(--bar-h) - 110px) * 1.09)); }
+.hero__cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.hero__now { margin-top: 16px; color: var(--grey); max-width: 52ch; }
+.hero__board { min-width: 0; display: grid; gap: 24px; align-content: center; }
+/* The departure board. Phones get the letters alone; wider screens get a tile per letter. */
+.flap { display: grid; gap: 14px; padding: 16px; background: var(--char); border: 1px solid var(--line); border-radius: var(--r); perspective: 600px; font-size: 12px; overflow: hidden; }
+.flap__row { display: grid; gap: 3px; }
+/* Three rows cycle; without motion or a script, the board lists every result. */
+@media (prefers-reduced-motion: no-preference) { .js .flap__row:nth-child(n + 4) { display: none; } }
+.flap__line { display: flex; max-width: none; color: var(--grey); white-space: pre; }
+.flap__line--top { color: var(--bone); font-weight: 700; }
+.flap span { display: inline-block; width: 1ch; text-align: center; }
+@media (min-width: 600px) {
+  .flap { font-size: clamp(12px, 1.25vw, 18px); }
+  .flap__line { gap: 2px; }
+  .flap span { width: 1.3em; line-height: 1.6; background: var(--black); border-radius: 2px; position: relative; backface-visibility: hidden; }
+  /* The hinge of each flap. */
+  .flap span::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--char); }
 }
-/* Tablets: the whole kit and its caption fit above the player. */
-@media (min-width: 600px) and (max-width: 1023px) { .kit { max-width: max(440px, min(760px, (100svh - 480px) * 1.09)); } }
-/* Phones on their side: text and player on the left, the kit on the right. */
+.score { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px var(--gutter); }
+.score__v { color: var(--green); font-family: var(--mono); font-weight: 700; font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.score__k { color: var(--grey); margin-top: 4px; }
+@media (min-width: 768px) { .score { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1024px) {
+  .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: 48px; padding-block: 24px; min-height: calc(100svh - var(--nav-h) - var(--bar-h) - 30px); }
+  .hero__title { font-size: clamp(2rem, 3.6vw, 3.75rem); line-height: 1.08; }
+  .hero__cta { margin-top: 32px; }
+}
+/* Phones on their side: text and player on the left, the board on the right. */
 @media (max-height: 480px) and (min-width: 600px) and (max-width: 1023px) {
   .hero { grid-template-columns: 1fr 1fr; align-items: start; padding-top: 0; }
   .hero__title { font-size: 1.75rem; }
-  .kit { max-width: max(344px, (100svh - var(--nav-h)) * 1.09); }
   .transport { left: max(var(--pad), env(safe-area-inset-left, 0px)); translate: none; width: min(50vw - 40px, 420px); }
 }
 .do { padding-top: 64px; }
@@ -301,6 +286,40 @@ html:not(.js) .kit__bar { display: none; }
 .do__list h3 { font-weight: 800; }
 .do__list p { color: var(--grey); margin-top: 8px; }
 @media (min-width: 768px) { .do__list { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---------- The record ---------- */
+/* A stacked list by default; on laptops the script adds .is-pinned and drives it from the page scroll. */
+.rec__pin { position: relative; padding-left: 20px; }
+.rec__steps { display: none; }
+.rec__list { display: grid; gap: var(--gutter); }
+.rec__card { padding: 20px; display: grid; gap: 6px; align-content: start; }
+.rec__card:nth-child(odd) { --rot: -3deg; }
+.rec__card:nth-child(even) { --rot: 3deg; }
+.rec__result { color: var(--red); font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: -0.02em; font-size: clamp(1.25rem, 1rem + 1.2vw, 1.75rem); line-height: 1.1; max-width: none; }
+.rec__meta { color: var(--grey); }
+.rec__line { color: var(--bone); }
+.rec__links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; }
+.rec__links a { display: inline-flex; align-items: center; min-height: 44px; }
+.rec__total { margin-top: 32px; color: var(--red); font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: -0.02em; font-size: clamp(1.25rem, 0.8rem + 2vw, 2.75rem); line-height: 1.1; max-width: none; }
+/* The thin green line down the left edge shows how far through the record you are. */
+.rec__progress { position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.rec__progress i { display: block; height: 100%; background: var(--green); transform: scaleY(0); transform-origin: top; }
+html:not(.js) .rec__progress { display: none; }
+@media (min-width: 1024px) {
+  .is-pinned .rec__pin { position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h) - var(--bar-h)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 24px; padding: 24px 0; overflow: hidden; }
+  .is-pinned .rec__progress { display: none; }
+  /* Sixteen steps, the sequencer's: empty, a result to reach, reached; the playhead is green. */
+  .is-pinned .rec__steps { display: grid; grid-template-columns: repeat(16, 1fr); align-items: end; height: 40px; position: relative; }
+  .rec__steps i { height: 10px; margin: 0 2px; border-radius: 2px; background: var(--line); }
+  .rec__steps i.has { height: 26px; background: var(--red); }
+  .rec__steps i.has.on { background: var(--green); }
+  .rec__head { position: absolute; left: 0; top: -6px; bottom: -6px; width: calc(100% / 16); border: 2px solid var(--green); border-radius: 4px; }
+  .is-pinned .rec__list { display: block; position: relative; }
+  .is-pinned .rec__card { position: absolute; left: calc(var(--i, 0) * 7%); top: calc(var(--i, 0) * 20px); width: min(480px, 40%); rotate: var(--rot); box-shadow: 4px 4px 0 var(--black); }
+  /* Not reached yet: out of sight, still in the list for screen readers and the keyboard. */
+  .is-pinned .rec__card:not(.is-in), .is-pinned .rec__total:not(.is-in) { opacity: 0; pointer-events: none; }
+  .is-pinned .rec__total { margin: 0; }
+}
 
 /* ---------- Sections ---------- */
 .section { padding-top: var(--section-gap); }
@@ -603,9 +622,7 @@ html:not(.js) .steps { pointer-events: none; }
   .steps i { transition: height var(--beat) var(--expo); }
   .steps i.is-now { transition: none; }
 
-  .cone { animation: lights 0.625s steps(2, end) both; }
   .menu[open] { animation: menu-in 0.5s var(--snap); }
-  @media (hover: hover) { .pc--guitar:hover .wobble { animation: lean 0.625s ease-out; } }
 
   .layer { transition: translate 0.5s var(--expo), visibility 0.5s; }
   .track__media :is(img, video, .cover) { transition: scale 1.2s var(--expo), translate 0.5s var(--expo), visibility 0.5s; }
@@ -622,8 +639,6 @@ html:not(.js) .steps { pointer-events: none; }
   .kb picture:nth-child(5) { animation-delay: 22.5s; }
   .kb:not(.is-playing) picture { animation-play-state: paused; }
 }
-@keyframes lean { 30% { transform: rotate(1.5deg); } 65% { transform: rotate(-1deg); } }
-@keyframes lights { from { opacity: 0; } }
 @keyframes kb-fade { 0% { opacity: 0; } 5%, 20% { opacity: 1; } 25%, 100% { opacity: 0; } }
 @keyframes kb-pan { 0% { transform: scale(1.04); } 25%, 100% { transform: scale(1.12) translate(-2%, -1%); } }
 @keyframes kb-pan-2 { 0% { transform: scale(1.12) translate(2%, 1%); } 25%, 100% { transform: scale(1.04); } }
@@ -667,18 +682,19 @@ html:not(.js) .steps { pointer-events: none; }
   .hero.go .ch { animation: rise 0.8s var(--expo) calc(var(--n, 0) * 30ms) both; }
   .hero.go .stamp { animation: slam 0.7s var(--expo) var(--slam) both; }
   .hero.go { animation: shake 0.35s linear calc(var(--slam) + 0.25s); }
-  .num__v.flash { animation: flash 0.9s var(--expo); }
+  .num__v.flash, .score__v.flash { animation: flash 0.9s var(--expo); }
+  /* The record: each card slams onto the pile. */
+  .js .rec:not(.is-pinned) .rec__card:not(.is-in) { opacity: 0; }
+  .rec__card.is-in, .rec__total.is-in { animation: slam-card 0.6s var(--expo) both; }
+  .rec:not(.is-pinned) .rec__card.is-in { rotate: calc(var(--rot) / 3); }
   .section__title.is-glitch { animation: glitch 3.2s steps(1) infinite; }
-  /* The stick cue: 8 s, three times, resting while the kit is off screen. */
-  .cue__stick { transform-box: fill-box; transform-origin: 50% 0; animation: stick 8s var(--expo) 3 both; }
-  .cue__badge { transform-box: fill-box; transform-origin: 50% 100%; animation: badge 8s var(--expo) 3 both; }
-  .cue__ring { transform-box: fill-box; transform-origin: center; animation: ring 8s var(--expo) 3 both; }
-  .is-away .cue *, .is-off .ticker__track, .is-off .marquee__track { animation-play-state: paused; }
+  .is-off .ticker__track, .is-off .marquee__track { animation-play-state: paused; }
 }
 /* "Pause motion" stops everything that loops. */
 .still :is(.ticker__track, .marquee__track, .grain, .live-dot, .section__title) { animation-play-state: paused !important; }
 .still .section__title { animation: none !important; }
 @keyframes slide { to { transform: translateX(-50%); } }
+@keyframes slam-card { from { opacity: 0; scale: 1.7; rotate: -14deg; } 60% { opacity: 1; scale: 0.96; } }
 @keyframes pulse { 50% { opacity: 0.25; } }
 @keyframes grain { 0% { transform: translate(0, 0); } 20% { transform: translate(-5%, 3%); } 40% { transform: translate(4%, -6%); } 60% { transform: translate(-7%, -2%); } 80% { transform: translate(3%, 7%); } }
 @keyframes rise { from { transform: translateY(105%); } }
@@ -686,9 +702,6 @@ html:not(.js) .steps { pointer-events: none; }
 @keyframes shake { 20% { transform: translate(5px, -2px); } 40% { transform: translate(-5px, 2px); } 60% { transform: translate(3px, 1px); } 80% { transform: translate(-2px, -1px); } }
 @keyframes flash { from { color: var(--bone); text-shadow: 0 0 18px rgba(57, 255, 20, 0.6); } }
 @keyframes glitch { 0%, 85.9% { text-shadow: none; } 86% { text-shadow: 4px 0 var(--bone), -4px 0 var(--black); } 90% { text-shadow: -4px 0 var(--bone), 4px 0 var(--black); } 94%, 100% { text-shadow: none; } }
-@keyframes stick { 0% { opacity: 0; transform: translate(160px, -120px) rotate(40deg); } 10% { opacity: 1; transform: translate(40px, -40px) rotate(18deg); } 16% { transform: translate(0, 0) rotate(-6deg); } 22% { transform: translate(30px, -50px) rotate(16deg); } 30%, 100% { opacity: 0; transform: translate(160px, -120px) rotate(40deg); } }
-@keyframes badge { 0%, 16% { opacity: 0; transform: scale(0.4); } 19% { opacity: 1; transform: scale(1.08); } 22% { transform: scale(1); } 34% { opacity: 1; transform: translateY(-14px); } 42%, 100% { opacity: 0; transform: translateY(-24px); } }
-@keyframes ring { 0%, 16% { opacity: 0; transform: scale(0.3); } 17% { opacity: 0.9; } 32%, 100% { opacity: 0; transform: scale(1.4); } }
 
 /* Reduced motion means none: no transitions or animations anywhere, including future ones.
    The marquees become still, wrapped lines. */

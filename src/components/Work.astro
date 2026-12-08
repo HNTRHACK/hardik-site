@@ -199,12 +199,15 @@ const rows = projects.map((p) => {
   const wide = matchMedia('(min-width: 1024px)');
   const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), max);
 
-  let pinned = false, distance = 0, top = 0, progress = 0, raf = 0;
+  let pinned = false, here = false, distance = 0, top = 0, progress = 0, raf = 0;
   /** How far the page has scrolled into the pinned stretch; below 0 or past `distance` outside it. */
   const into = () => top - rail.getBoundingClientRect().top;
 
   function update() {
     raf = 0;
+    // Remembered from the last scroll, before any resize moves things: was the reader on the cards?
+    const box = rail.getBoundingClientRect();
+    here = box.top < innerHeight / 2 && box.bottom > innerHeight / 2;
     if (pinned) {
       const x = clamp(into(), distance);
       list.style.transform = `translate3d(${-x}px, 0, 0)`;
@@ -219,9 +222,8 @@ const rows = projects.map((p) => {
   const schedule = () => { raf ||= requestAnimationFrame(update); };
 
   function measure() {
-    const was = pinned, p = progress;
-    const r = rail.getBoundingClientRect();
-    const here = was ? p > 0 && p < 1 : r.top < innerHeight / 2 && r.bottom > innerHeight / 2;
+    // Stay on the same card: progress in one mode isn't the same fraction in the other.
+    const was = pinned, p = Math.round(progress * (cards.length - 1)) / (cards.length - 1);
 
     pinned = wide.matches && !calm;
     rail.classList.toggle('is-pinned', pinned);
@@ -281,8 +283,8 @@ const rows = projects.map((p) => {
     if (!landed && pinned && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
     landed = true;
   });
+  // Crossing 1024px resizes the cards too, so the observer covers that, after the new layout.
   for (const el of [pin, ...cards]) sizes.observe(el);
-  wide.addEventListener('change', measure);
 
   // Screenshots waiting off to the side would otherwise load only once they slide in.
   const near = new IntersectionObserver(([e]) => {
