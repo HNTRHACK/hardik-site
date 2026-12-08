@@ -91,6 +91,9 @@
       }
     }
 
+    // The hero's numbers are on screen at load: count them up now.
+    requestAnimationFrame(() => document.querySelectorAll<HTMLElement>('[data-countup]').forEach((el) => { countUp(el); el.parentElement!.classList.add('flash'); }));
+
     // ---------- Loader: a red bar, first visit of the session only; any key or tap skips it ----------
     const loader = document.querySelector<HTMLElement>('[data-loader]');
     const seen = (() => { try { const s = sessionStorage.getItem('seen'); sessionStorage.setItem('seen', '1'); return !!s; } catch { return true; } })();

@@ -1,12 +1,13 @@
 ---
 import { readFile } from 'node:fs/promises';
 import satori from 'satori';
-import Kit from './Kit.astro';
-import { about, hero, whatIDo } from '../data/site';
+import { about, alsoBuilt, hero, whatIDo } from '../data/site';
+import { achievements, boardLine, totals } from '../data/achievements';
+import { projects } from '../data/projects';
 import { github } from '../data/github';
 import { ago } from '../scripts/ago';
 
-const { latest } = github;
+const { latest, calendar, facts } = github;
 const message = latest && (latest.message.length > 64 ? `${latest.message.slice(0, 63).trimEnd()}…` : latest.message);
 // Letters rise one by one, so each is its own box; words keep them from breaking apart.
 const words = hero.intro.split(' ').map((w) => [...w]);
@@ -17,6 +18,20 @@ const stamp = await satori(
   { type: 'div', props: { style: { display: 'flex', width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', fontFamily: 'Spray', fontSize: 64, color: '#0A0A0B' }, children: 'SHIPS.' } },
   { width: 250, height: 76, fonts: [{ name: 'Spray', data: await readFile('node_modules/@fontsource/rubik-spray-paint/files/rubik-spray-paint-latin-400-normal.woff'), weight: 400, style: 'normal' }] },
 );
+
+// The departure board: newest first, every row the same width.
+const lines = achievements.map(boardLine).reverse();
+const width = Math.max(...lines.flat().map((l) => l.length));
+const cells = (l: string) => [...l.padEnd(width)];
+
+// Big numbers, all real: counted from the record, the projects and github.json.
+const tests = facts?.items.reduce((s, f) => s + Number(f.value), 0);
+const nums = [
+  { v: totals.hackathons, k: 'Hackathons since 2024' },
+  { v: projects.length + alsoBuilt.length, k: 'Projects built' },
+  calendar && { v: calendar.total, k: 'Contributions, last year' },
+  tests && { v: tests, k: `Tests across ${facts!.items.length} repos` },
+].filter((n) => !!n);
 
 // The marquees: skills already listed in About, and what I do.
 const stack = ['TypeScript', 'Python', 'PyTorch', 'Solidity', 'Next.js', 'Node.js', 'FastAPI', 'PostgreSQL', 'three.js'];
@@ -32,14 +47,35 @@ const doing = [...whatIDo.map((d) => d.title), 'Drums', 'Guitar', 'Mumbai'];
         {' '}<span class="stamp" data-stamp set:html={stamp} />
       </span>
     </h1>
-    <p class="hero__open"><a href="#hi">Open to internships</a></p>
+    <p class="hero__cta">
+      <a class="pill pill--fill" href="#record">See the record <span aria-hidden="true">↓</span></a>
+      <a class="pill" href="#work">Work</a>
+    </p>
     {latest && (
       <p class="hero__now mono">
         Currently building: <span data-live="message">{message} · </span><a href={latest.url} data-live="link">{latest.repo}</a> · <time class="live" datetime={latest.at} data-ago data-live="ago">{ago(latest.at)}</time>
       </p>
     )}
   </div>
-  <div class="hero__kit"><Kit /></div>
+  <div class="hero__board">
+    {/* The record says the same in full, so the board is decoration for screen readers. */}
+    <div class="flap mono" aria-hidden="true" data-flap data-lines={JSON.stringify(lines.map(([a, b]) => a.padEnd(width) + b.padEnd(width)))}>
+      {lines.map(([a, b]) => (
+        <div class="flap__row">
+          <p class="flap__line flap__line--top">{cells(a).map((c) => <span>{c}</span>)}</p>
+          <p class="flap__line">{cells(b).map((c) => <span>{c}</span>)}</p>
+        </div>
+      ))}
+    </div>
+    <ul class="score">
+      {nums.map((n) => (
+        <li>
+          <p class="score__v"><span aria-hidden="true" data-countup>{n.v}</span><span class="sr-only">{n.v}</span></p>
+          <p class="score__k mono">{n.k}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
 </section>
 <section class="wrap do" aria-labelledby="do-title">
   <h2 class="label" id="do-title">What I do</h2>
@@ -64,17 +100,58 @@ const doing = [...whatIDo.map((d) => d.title), 'Drums', 'Guitar', 'Mumbai'];
 
 <script>
   import { ago } from '../scripts/ago';
-  import { calm } from '../scripts/transport';
+  import { audible, calm, hit, on } from '../scripts/transport';
 
   const time = document.querySelector<HTMLTimeElement>('[data-ago]');
   if (time) time.textContent = ago(time.dateTime);
 
   // Letters rise 30 ms apart, then the stamp slams in and the hero shakes.
   const heroEl = document.querySelector<HTMLElement>('[data-hero]')!;
+  const stamp = heroEl.querySelector<HTMLElement>('[data-stamp]');
   const letters = [...heroEl.querySelectorAll<HTMLElement>('.ch')];
   if (!calm) {
     letters.forEach((l, i) => l.style.setProperty('--n', String(i)));
     heroEl.style.setProperty('--slam', `${letters.length * 30 + 450}ms`);
     heroEl.classList.add('go');
+
+    // Every kick: a tiny shake and an echo of the stamp's slam, while the hero is on screen.
+    let seen = true;
+    new IntersectionObserver(([e]) => { seen = e!.isIntersecting; }).observe(heroEl);
+    on('hit', ({ piece }) => {
+      if (piece !== 'kick' || !seen) return;
+      heroEl.animate([{ transform: 'none' }, { transform: 'translate(2px, -1px)' }, { transform: 'translate(-2px, 1px)' }, { transform: 'none' }], { duration: 180 });
+      stamp?.animate([{ scale: 1 }, { scale: 1.08 }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.19,1,.22,1)' });
+    });
+
+    // ---------- The departure board: every 3 s each row flips to the next result ----------
+    const board = heroEl.querySelector<HTMLElement>('[data-flap]')!;
+    const lines = JSON.parse(board.dataset.lines!) as string[];
+    const rows = [...board.querySelectorAll<HTMLElement>('.flap__row')].slice(0, 3);
+    let first = 0, timer = 0, onScreen = true;
+    const snap = 'cubic-bezier(1, .26, 0, 1)';
+    const flip = () => {
+      first = (first + 1) % lines.length;
+      rows.forEach((row, r) => {
+        const text = lines[(first + r) % lines.length]!;
+        // Both lines of a row flip column by column, 40 ms apart, like one wide flap.
+        [...row.querySelectorAll('span')].forEach((cell, i) => {
+          const c = text[i]!;
+          if (cell.textContent === c) return;
+          const delay = (i % (text.length / 2)) * 40;
+          setTimeout(() => { cell.textContent = c; }, delay + 80);
+          cell.animate([{ transform: 'rotateX(0)' }, { transform: 'rotateX(90deg)', offset: 0.5 }, { transform: 'rotateX(0)' }], { duration: 160, delay, easing: snap });
+        });
+        // A soft flap tick per row, only while sound is already on.
+        if (audible()) setTimeout(() => hit('stick', 0.12), r * 120);
+      });
+    };
+    const run = () => {
+      clearInterval(timer);
+      timer = 0;
+      if (onScreen && !document.documentElement.classList.contains('still') && !document.hidden) timer = window.setInterval(flip, 3000);
+    };
+    new IntersectionObserver(([e]) => { onScreen = e!.isIntersecting; run(); }).observe(board);
+    addEventListener('still', run);
+    document.addEventListener('visibilitychange', run);
   }
 </script>
