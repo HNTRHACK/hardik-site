@@ -97,6 +97,9 @@ export function setSound(want: boolean) {
   }
 }
 
+/** True once sound is on and running: hits that no one asked for (scrolling) play only then. */
+export const audible = () => state.sound && !!engine && ctx?.state === 'running';
+
 /** One hit, now. Shown straight away; heard as soon as the piece is tuned. The guitar plays the whole riff. */
 export function hit(piece: Piece, vel = 0.9) {
   if (piece === 'guitar') return toggle('riff');

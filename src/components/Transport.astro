@@ -21,11 +21,13 @@ import { parseRiff } from '../data/parse-riff';
     <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5v5h3l4 3.5V4L6 7.5z" /><path class="i-on" d="M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" /><path class="i-off" d="M13.5 8l4 4M17.5 8l-4 4" /></svg>
     <span data-sound-label>Sound on</span>
   </button>
+  <button class="transport__keys only-mouse" type="button" aria-pressed="true" aria-describedby="keys-help" data-keys>Keys on</button>
+  <p class="sr-only" id="keys-help">Drum keys: S kick, D tom, F snare, J hi-hat, K crash, L ride, G the guitar riff. They work anywhere on the page except while typing.</p>
   <p class="sr-only" aria-live="polite" data-say></p>
 </section>
 
 <script>
-  import { bindButtons, calm, mode, on, setMode, setSound, state, toggle, tracks, type Mode } from '../scripts/transport';
+  import { bindButtons, calm, hit, mode, on, recall, remember, setMode, setSound, state, toggle, tracks, type Mode, type Piece } from '../scripts/transport';
 
   const bar = document.querySelector<HTMLElement>('.transport')!;
   const playButton = bar.querySelector<HTMLButtonElement>('[data-transport-play]')!;
@@ -68,6 +70,26 @@ import { parseRiff } from '../data/parse-riff';
     nudged = true;
     if (!calm) sound.animate([{ scale: 1 }, { scale: 1.12 }, { scale: 1 }], { duration: 625, easing: 'ease-out' });
   });
+  // ---------- Drum keys: anywhere on the page, never while typing, and they can be turned off ----------
+  const KEYS: Record<string, Piece> = { s: 'kick', d: 'tom', f: 'snare', j: 'hat', k: 'crash', l: 'ride', g: 'guitar' };
+  const keysButton = bar.querySelector<HTMLButtonElement>('[data-keys]')!;
+  let keys = recall('drum-keys') !== 'off';
+  const paintKeys = () => {
+    keysButton.setAttribute('aria-pressed', String(keys));
+    keysButton.textContent = keys ? 'Keys on' : 'Keys off';
+  };
+  paintKeys();
+  keysButton.addEventListener('click', () => { keys = !keys; remember('drum-keys', keys ? 'on' : 'off'); paintKeys(); });
+  document.addEventListener('keydown', (e) => {
+    if (!keys || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if ((e.target as Element).closest('input, textarea, select, dialog, [contenteditable]')) return;
+    const piece = KEYS[e.key.toLowerCase()];
+    if (!piece) return;
+    e.preventDefault();
+    if (!e.repeat) hit(piece, 0.8 + Math.random() * 0.2);
+  });
+  // Every hit blinks the LED, so a key press is seen even with the sound off.
+  on('hit', () => { if (!calm) led.animate([{ background: 'var(--green)' }, { background: 'transparent' }], { duration: 160 }); });
   bindButtons();
   paint();
 </script>
