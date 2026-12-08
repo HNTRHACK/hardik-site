@@ -160,7 +160,7 @@ const cymbals = [
 </div>
 
 <script>
-  import { hit, on, setSound, state, calm, remember, recall, type Piece } from '../scripts/transport';
+  import { hit, on, setSound, state, calm, remember, recall, type Piece } from '../../scripts/transport';
 
   const kit = document.querySelector<HTMLElement>('[data-kit]')!;
   const svg = kit.querySelector('svg')!;
@@ -291,3 +291,60 @@ const cymbals = [
   });
 </script>
 <p class="sr-only" id="kit-help">Space plays the kick, F the snare, J the hi-hat, K the crash, D the tom and L the ride. Tab moves between the drums.</p>
+
+<style is:global>
+  /* Only shipped when <Kit /> is on a page. */
+  .hero__kit { min-width: 0; }
+  .kit { position: relative; max-width: 760px; margin-inline: auto; }
+  .kit__svg { width: 100%; overflow: visible; border-radius: var(--r); touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  .kit__name { font-family: var(--display); font-weight: 900; letter-spacing: -0.02em; }
+  .pc { cursor: pointer; outline: none; }
+  html:not(.js) .pc { cursor: default; }
+  .pad { fill: transparent; stroke: transparent; stroke-width: 5; pointer-events: all; }
+  .pc:focus-visible .pad { stroke: var(--bone); stroke-width: 4; }
+  /* Without motion, a hit shows as a brief outline instead. */
+  @media (prefers-reduced-motion: reduce) { .pc.is-hit .pad { stroke: var(--green); } }
+  .kit__svg:focus-visible { outline-offset: -3px; }
+  /* A hit lights a green ring: green is "now". */
+  .ripple { fill: none; stroke: var(--green); stroke-width: 5; opacity: 0; }
+  .squash, .swing, .shimmer, .ripple { transform-box: fill-box; transform-origin: center; }
+  .wobble { transform-box: fill-box; transform-origin: 50% 90%; }
+  .key { display: none; pointer-events: none; }
+  .key rect { fill: var(--black); stroke: var(--bone); stroke-width: 2; }
+  .key text { fill: var(--bone); font: 700 20px var(--mono); text-anchor: middle; }
+  @media (hover: hover) and (pointer: fine) { .js .kit__svg:is(:hover, :focus, :focus-within) .key { display: block; } }
+  .kit__role { text-align: center; margin: 4px auto 0; font-size: 15px; color: var(--grey); }
+  .kit__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; min-height: 48px; font-size: 14px; color: var(--grey); }
+  html:not(.js) .kit__bar { display: none; }
+  /* The on/off switch for the letter keys shows with them; Tab brings it up too. */
+  @media (hover: hover) and (pointer: fine) { .hero__kit:not(:hover, :focus-within) [data-keys] { opacity: 0; } }
+  .kit__note:empty { display: none; }
+  /* One of amber's two jobs: sound is off or missing. */
+  .kit__note { color: var(--amber); }
+  /* The stick cue says "tap the drums"; without motion these words do. */
+  .kit__hint { display: none; font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { .kit__hint { display: block; } }
+  .cue { pointer-events: none; display: none; }
+  .cue text { font-family: var(--mono); }
+  @media (prefers-reduced-motion: no-preference) { .js .cue { display: block; } }
+  .cue-done .cue, .still .cue { display: none; }
+  .kit__tune { position: absolute; translate: -50% -50%; background: var(--bone); color: var(--black); padding: 4px 12px; border-radius: var(--r); pointer-events: none; white-space: nowrap; }
+  @media (min-width: 1024px) { .kit { max-width: min(760px, calc((100svh - var(--nav-h) - var(--bar-h) - 110px) * 1.09)); } }
+  /* Tablets: the whole kit and its caption fit above the player. */
+  @media (min-width: 600px) and (max-width: 1023px) { .kit { max-width: max(440px, min(760px, (100svh - 480px) * 1.09)); } }
+  @media (max-height: 480px) and (min-width: 600px) and (max-width: 1023px) { .kit { max-width: max(344px, (100svh - var(--nav-h)) * 1.09); } }
+  @keyframes lean { 30% { transform: rotate(1.5deg); } 65% { transform: rotate(-1deg); } }
+  @keyframes lights { from { opacity: 0; } }
+  @keyframes stick { 0% { opacity: 0; transform: translate(160px, -120px) rotate(40deg); } 10% { opacity: 1; transform: translate(40px, -40px) rotate(18deg); } 16% { transform: translate(0, 0) rotate(-6deg); } 22% { transform: translate(30px, -50px) rotate(16deg); } 30%, 100% { opacity: 0; transform: translate(160px, -120px) rotate(40deg); } }
+  @keyframes badge { 0%, 16% { opacity: 0; transform: scale(0.4); } 19% { opacity: 1; transform: scale(1.08); } 22% { transform: scale(1); } 34% { opacity: 1; transform: translateY(-14px); } 42%, 100% { opacity: 0; transform: translateY(-24px); } }
+  @keyframes ring { 0%, 16% { opacity: 0; transform: scale(0.3); } 17% { opacity: 0.9; } 32%, 100% { opacity: 0; transform: scale(1.4); } }
+  @media (prefers-reduced-motion: no-preference) {
+    .cone { animation: lights 0.625s steps(2, end) both; }
+    @media (hover: hover) { .pc--guitar:hover .wobble { animation: lean 0.625s ease-out; } }
+    /* The stick cue: 8 s, three times, resting while the kit is off screen. */
+    .cue__stick { transform-box: fill-box; transform-origin: 50% 0; animation: stick 8s var(--expo) 3 both; }
+    .cue__badge { transform-box: fill-box; transform-origin: 50% 100%; animation: badge 8s var(--expo) 3 both; }
+    .cue__ring { transform-box: fill-box; transform-origin: center; animation: ring 8s var(--expo) 3 both; }
+    .is-away .cue * { animation-play-state: paused; }
+  }
+</style>
